@@ -1,0 +1,3 @@
+#!/bin/sh
+# Red de seguridad sin CI remota (riesgo R13).
+pnpm verify

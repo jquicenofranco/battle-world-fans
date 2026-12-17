@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { expect, test } from '@playwright/test';
+import { LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../../src/lib/site';
+
+const PAGES = ['/', '/dominios/prueba', '/acerca'];
+
+for (const path of PAGES) {
+  test(`AC-BASE-02 aviso legal literal en ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('footer')).toContainText(LEGAL_NOTICE);
+  });
+
+  test(`AC-BASE-04 sin cookies ni peticiones a terceros en ${path}`, async ({ page, baseURL }) => {
+    const foreign: string[] = [];
+    page.on('request', (req) => {
+      const url = req.url();
+      if (!url.startsWith(baseURL ?? '') && !url.startsWith('data:')) foreign.push(url);
+    });
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    expect(foreign).toEqual([]);
+    expect(await page.evaluate(() => document.cookie)).toBe('');
+    expect(await page.context().cookies()).toEqual([]);
+  });
+}
+
+test('AC-BASE-03 el contenedor del globo persiste al navegar', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    // Marca en memoria: solo sobrevive si el nodo DOM es el mismo.
+    (document.getElementById('globe-root') as HTMLElement & { _marca?: number })._marca = 42;
+  });
+  await page.getByRole('link', { name: /página de prueba/i }).click();
+  await expect(page).toHaveURL(/\/dominios\/prueba$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dominio de prueba');
+  const marca = await page.evaluate(
+    () => (document.getElementById('globe-root') as HTMLElement & { _marca?: number })._marca,
+  );
+  expect(marca).toBe(42);
+});
+
+test('AC-BASE-07 "Acerca de" tiene el enlace de retiro', async ({ page }) => {
+  await page.goto('/acerca');
+  await expect(page.locator(`a[href="mailto:${TAKEDOWN_EMAIL}"]`)).toBeVisible();
+});

@@ -1,0 +1,30 @@
+[
+  {
+    "motor": "webgl",
+    "backend": "WebGL2",
+    "modo": "directo",
+    "fade": true,
+    "frames": 841,
+    "fpsMedio": 60,
+    "p95ms": 17.2,
+    "p99ms": 18.9,
+    "framesMayor50ms": 0,
+    "tilesVisibles": 51,
+    "errores": [],
+    "consola": ["Failed to load resource: the server responded with a status of 404 (Not Found)"]
+  },
+  {
+    "motor": "webgl",
+    "backend": "WebGL2",
+    "modo": "directo",
+    "fade": false,
+    "frames": 841,
+    "fpsMedio": 60,
+    "p95ms": 17.3,
+    "p99ms": 18.7,
+    "framesMayor50ms": 0,
+    "tilesVisibles": 48,
+    "errores": [],
+    "consola": []
+  }
+]

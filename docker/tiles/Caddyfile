@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Servidor de tiles local (PLN-023): peticiones Range (206) y CORS hacia el sitio de desarrollo.
+{
+	admin off
+	auto_https off
+}
+
+:8090 {
+	root * /srv/tiles
+
+	@cors_preflight method OPTIONS
+	header {
+		Access-Control-Allow-Origin "*"
+		Access-Control-Allow-Headers "Range, If-Match, If-None-Match"
+		Access-Control-Expose-Headers "Content-Range, Content-Length, Accept-Ranges, ETag"
+		Cache-Control "no-cache"
+	}
+	respond @cors_preflight 204
+
+	file_server
+}

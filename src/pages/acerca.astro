@@ -1,0 +1,38 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import AtlasLayout from '../layouts/AtlasLayout.astro';
+import { LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../lib/site';
+---
+
+<AtlasLayout title="Acerca de" description="Qué es Battleworld Atlas, aviso legal y cómo pedir el retiro de contenido.">
+  <h1>Acerca de</h1>
+  <p>
+    Battleworld Atlas es un proyecto de fans: un globo interactivo y una guía de viaje imaginaria por
+    los dominios de Battleworld. No tiene anuncios, tienda ni donaciones, no usa cookies de rastreo y
+    no guarda datos personales.
+  </p>
+
+  <h2>Aviso legal</h2>
+  <p>{LEGAL_NOTICE}</p>
+  <p>
+    El código del sitio se publica bajo la licencia AGPL-3.0 (o posterior). Los textos y el arte
+    originales, bajo CC BY-SA 4.0. Ninguna de estas licencias cubre los nombres, personajes ni
+    conceptos de terceros.
+  </p>
+
+  <h2 id="retiro">Solicitudes de retiro</h2>
+  <p>
+    Si eres titular de derechos o su representante y quieres que retiremos algún contenido, escribe
+    a <a href={`mailto:${TAKEDOWN_EMAIL}`}>{TAKEDOWN_EMAIL}</a>.
+  </p>
+  <p>Incluye en tu mensaje:</p>
+  <ul>
+    <li>la dirección (URL) de la página;</li>
+    <li>qué contenido quieres que se retire y por qué;</li>
+    <li>en nombre de quién escribes.</li>
+  </ul>
+  <p>
+    Respondemos en un máximo de 7 días. Mientras revisamos la solicitud, retiramos el contenido
+    señalado de forma preventiva.
+  </p>
+</AtlasLayout>

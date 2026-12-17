@@ -1,0 +1,48 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import '@fontsource-variable/inter';
+import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import { LEGAL_NOTICE, SITE_NAME } from '../lib/site';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const fullTitle = title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <title>{fullTitle}</title>
+    <ClientRouter />
+  </head>
+  <body>
+    <!-- El globo vive aquí y persiste entre páginas (ARQ-01, BASE-003). -->
+    <div id="globe-root" transition:persist="globe" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="/">{SITE_NAME}</a>
+      <nav aria-label="Principal">
+        <a href="/acerca">Acerca de</a>
+      </nav>
+    </header>
+
+    <main id="contenido" class="panel">
+      <slot />
+    </main>
+
+    <footer class="legal">
+      <p>{LEGAL_NOTICE}</p>
+    </footer>
+  </body>
+</html>

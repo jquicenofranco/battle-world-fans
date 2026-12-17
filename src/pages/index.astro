@@ -1,0 +1,17 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import AtlasLayout from '../layouts/AtlasLayout.astro';
+import { SITE_NAME } from '../lib/site';
+---
+
+<AtlasLayout
+  title={SITE_NAME}
+  description="Atlas interactivo de fans del planeta Battleworld: un globo 3D para recorrer sus dominios."
+>
+  <h1>Battleworld Atlas</h1>
+  <p>
+    Un atlas hecho por fans de un planeta cosido con retazos de mundos distintos. Pronto podrás
+    girarlo, acercarte hasta sus ciudades y leer la guía de cada dominio.
+  </p>
+  <p><a href="/dominios/prueba">Ir a la página de prueba de dominios</a></p>
+</AtlasLayout>

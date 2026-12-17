@@ -1,0 +1,20 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Prueba de motores (F00, ADR 0006). Se elimina cuando se decide el motor.
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+---
+
+<AtlasLayout title="Laboratorio: motor" description="Prueba interna de motores de render.">
+  <h1>Prueba de motores</h1>
+  <p>
+    <a href="?motor=webgl&modo=directo">WebGL directo</a> ·
+    <a href="?motor=webgl&modo=plugin">WebGL plugin</a> ·
+    <a href="?motor=webgpu&modo=directo">WebGPU directo</a> ·
+    <a href="?motor=webgpu&modo=plugin">WebGPU plugin</a>
+  </p>
+  <pre id="hud" aria-live="off"></pre>
+</AtlasLayout>
+
+<script>
+  import '../../lab/motor';
+</script>
