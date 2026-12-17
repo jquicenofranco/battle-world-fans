@@ -15,10 +15,15 @@ Las especificaciones están en [`specs/`](specs/README.md) y las decisiones téc
 ## Desarrollo
 
 ```sh
-pnpm install          # instala dependencias y activa el hook de pre-push
-pnpm tiles:up         # servidor de tiles local en http://localhost:8090 (Caddy, Docker)
-pnpm dev              # sitio en http://localhost:4321 con recarga en caliente
+pnpm install            # dependencias y hook de pre-push
+pnpm world:placeholder  # genera el mundo en tiles/world (Docker, ~6 min, solo la primera vez)
+pnpm tiles:up           # servidor de teselas en http://localhost:8090 (Caddy, Docker)
+pnpm dev                # sitio en http://localhost:4321
 ```
+
+Para probar el build de producción en local: `pnpm build && pnpm preview` (con `pnpm tiles:up` en marcha).
+
+Atajos útiles: `?debug` muestra el panel de métricas del motor; `?calidad=bajo|medio|alto` fija el perfil.
 
 El sitio y el globo corren en el host, no en Docker: la GPU no llega a los contenedores.
 
@@ -45,12 +50,12 @@ Las cifras oficiales se toman en un navegador real con GPU (`docs/PERFORMANCE.md
 
 ```sh
 pnpm build && pnpm preview   # en otra terminal: pnpm tiles:up
-node tests/perf/motor.mjs    # abre Chrome con ventana y mide la prueba de motores
+node tests/perf/globo.mjs    # abre Chrome con ventana, hace 10 vuelos y mide los frames
 ```
 
 ## Pipeline del mundo
 
-Corre en contenedores con GDAL ([imagen oficial](https://github.com/OSGeo/gdal), fijada por digest). En F00 solo existe el planeta de prueba de `pipeline/spike/`; el pipeline completo llega en la Fase 1.
+Corre en el contenedor `pipeline` (GDAL 3.13.3 fijado por digest + NumPy + pmtiles). `pipeline/world/placeholder.py` lee `src/data/layout.json` y genera, con semilla fija, el relieve (Terrarium, z0–6), la imagen (WebP, z0–7) y las fronteras de los dominios (GeoJSON).
 
 ## Licencia
 

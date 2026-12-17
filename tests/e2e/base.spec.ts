@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
-import { LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../../src/lib/site';
+import { LEGAL_NOTICE, TAKEDOWN_EMAIL, TILES_URL } from '../../src/lib/site';
+import { hydrated } from './util';
 
-const PAGES = ['/', '/dominios/prueba', '/acerca'];
+const PAGES = [
+  '/',
+  '/dominios',
+  '/dominios/doomstadt',
+  '/personajes',
+  '/personajes/doom',
+  '/acerca',
+];
 
 for (const path of PAGES) {
   test(`AC-BASE-02 aviso legal literal en ${path}`, async ({ page }) => {
@@ -14,7 +22,9 @@ for (const path of PAGES) {
     const foreign: string[] = [];
     page.on('request', (req) => {
       const url = req.url();
-      if (!url.startsWith(baseURL ?? '') && !url.startsWith('data:')) foreign.push(url);
+      // el servidor de teselas local es parte del sitio (ADR 0003)
+      if (!url.startsWith(baseURL ?? '') && !url.startsWith(TILES_URL) && !url.startsWith('data:'))
+        foreign.push(url);
     });
     await page.goto(path);
     await page.waitForLoadState('networkidle');
@@ -24,15 +34,15 @@ for (const path of PAGES) {
   });
 }
 
-test('AC-BASE-03 el contenedor del globo persiste al navegar', async ({ page }) => {
+test('AC-BASE-03 el globo persiste al navegar', async ({ page }) => {
   await page.goto('/');
+  await hydrated(page);
   await page.evaluate(() => {
-    // Marca en memoria: solo sobrevive si el nodo DOM es el mismo.
     (document.getElementById('globe-root') as HTMLElement & { _marca?: number })._marca = 42;
   });
-  await page.getByRole('link', { name: /página de prueba/i }).click();
-  await expect(page).toHaveURL(/\/dominios\/prueba$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dominio de prueba');
+  await page.getByRole('navigation').getByRole('link', { name: 'Dominios' }).click();
+  await expect(page).toHaveURL(/\/dominios(#.*)?$/, { timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dominios');
   const marca = await page.evaluate(
     () => (document.getElementById('globe-root') as HTMLElement & { _marca?: number })._marca,
   );

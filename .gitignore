@@ -4,9 +4,9 @@ dist/
 test-results/
 playwright-report/
 # Tiles generados por el pipeline (se regeneran con pnpm world:*)
-public/tiles/*
-!public/tiles/README.md
-!public/tiles/prueba-rango.bin
+tiles/*
+!tiles/README.md
+!tiles/prueba-rango.bin
 pipeline/out/
 *.log
 .DS_Store

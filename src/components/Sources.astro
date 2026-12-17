@@ -1,0 +1,32 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// C-048: atribución de la fuente de los datos en cada ficha.
+import { DATA_SOURCES } from '../lib/site';
+---
+
+<aside class="sources" aria-label="Fuentes">
+  <h2>Fuentes</h2>
+  <p>
+    Datos (gobernantes, habitantes, series) tomados de
+    {DATA_SOURCES.map((s, i) => (
+      <>
+        {i > 0 && '; '}
+        <a href={s.url} rel="external noopener">{s.name}</a> ({s.license})
+      </>
+    ))}. El texto de esta ficha es original del proyecto.
+  </p>
+</aside>
+
+<style>
+  .sources {
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .sources h2 {
+    font-size: 0.9rem;
+    margin: 0 0 0.25rem;
+  }
+</style>

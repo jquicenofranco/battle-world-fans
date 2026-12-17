@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Única API pública del motor (specs/architecture.md §3). WebGL 2 (ADR 0006).
+import { TilesRenderer } from '3d-tiles-renderer';
+import { TilesFadePlugin, UpdateOnChangePlugin } from '3d-tiles-renderer/plugins';
+import { GlobeControls } from '3d-tiles-renderer/three';
+import { PMTiles } from 'pmtiles';
+import {
+  ACESFilmicToneMapping,
+  AmbientLight,
+  DirectionalLight,
+  Matrix4,
+  PerspectiveCamera,
+  Raycaster,
+  Scene,
+  Timer,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import type { LayerId, Quality } from '../stores';
+import { type CameraView, clamp, MAX_ALT, MIN_ALT, planFlight, R } from './camera/math';
+import { Atmosphere } from './layers/atmosphere';
+import { Borders, type DomainFeature, findDomain } from './layers/borders';
+import { Labels } from './layers/labels';
+import { Life } from './layers/life';
+import { PMTerrainPlugin, pmImageryOverlay } from './pmtiles';
+
+export type { CameraView };
+export interface DomainInfo {
+  slug: string;
+  name: string;
+  lat: number;
+  lon: number;
+  color: string;
+  bioma: string;
+  importance: number;
+  layer: string;
+  fx: string[];
+  lifeDensity: number;
+}
+export interface GlobeOptions {
+  canvas: HTMLCanvasElement;
+  labelsRoot: HTMLElement;
+  tilesBaseUrl: string;
+  domains: DomainInfo[];
+  quality?: Quality;
+  reducedMotion: boolean;
+  /** Arrancar aunque no haya GPU (el usuario lo pidió con el botón). */
+  allowSoftware?: boolean;
+  onCamera?: (v: CameraView) => void;
+  onHover?: (slug: string | null) => void;
+  onPick?: (slug: string | null) => void;
+  onQuality?: (applied: Exclude<Quality, 'auto'>, fps: number) => void;
+  onFlightEnd?: (v: CameraView) => void;
+}
+
+const DEG = Math.PI / 180;
+// Ellipsoid.CAMERA_FRAME (no se exporta en los tipos públicos de 0.5.5).
+const CAMERA_FRAME = 1 as never;
+type Stats = { downloading: number; parsing: number; queued: number };
+const stats = (t: TilesRenderer) => (t as unknown as { stats: Stats }).stats;
+const HEIGHT_SCALE = 3; // exageración vertical: el relieve se lee desde la órbita
+const QUALITY = {
+  alto: { pixelRatio: 2, errorTarget: 4 },
+  medio: { pixelRatio: 1.5, errorTarget: 8 },
+  bajo: { pixelRatio: 1, errorTarget: 16 },
+  minimo: { pixelRatio: 0.75, errorTarget: 24 },
+} as const;
+
+export class Globe {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera: PerspectiveCamera;
+  readonly tiles = new TilesRenderer();
+  private controls: GlobeControls;
+  private clock = new Timer();
+  private sun = new DirectionalLight(0xfff4e0, 3.2);
+  private atmosphere: Atmosphere;
+  private borders: Borders | null = null;
+  private labels: Labels;
+  private life: Life;
+  private features: DomainFeature[] = [];
+  private flight: { cancel: (r: 'done' | 'interrupted') => void } | null = null;
+  private frame = 0;
+  private frameCount = 0;
+  private disposed = false;
+  private lastEmit = 0;
+  private quality: Exclude<Quality, 'auto'> = 'alto';
+  private fpsSamples: number[] = [];
+  private autoQuality: boolean;
+  private tmpM = new Matrix4();
+  private onResize = () => this.resize();
+  private idleSince = performance.now();
+  private touch = () => {
+    this.idleSince = performance.now();
+  };
+
+  private constructor(private opts: GlobeOptions) {
+    const { canvas } = opts;
+    this.renderer = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      logarithmicDepthBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.toneMapping = ACESFilmicToneMapping; // AgX desaturaba demasiado el placeholder
+    this.renderer.toneMappingExposure = 1.1;
+    this.camera = new PerspectiveCamera(50, 1, 1, 1e9);
+    this.autoQuality = (opts.quality ?? 'auto') === 'auto';
+    this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : 'alto';
+
+    const base = opts.tilesBaseUrl.replace(/\/$/, '');
+    const terrain = new PMTiles(`${base}/world/terrain.pmtiles`);
+    const imagery = new PMTiles(`${base}/world/imagery.pmtiles`);
+    const detail = new PMTiles(`${base}/world/imagery-detail.pmtiles`);
+    this.tiles.registerPlugin(
+      new PMTerrainPlugin(terrain, {
+        maxZoom: 6,
+        heightScale: HEIGHT_SCALE,
+        overlay: pmImageryOverlay([detail, imagery], 12, 7),
+        applyOverlayTexture: true,
+      }) as never,
+    );
+    this.tiles.registerPlugin(new TilesFadePlugin());
+    this.tiles.registerPlugin(new UpdateOnChangePlugin());
+    this.tiles.ellipsoid.radius.set(R, R, R);
+    this.tiles.errorTarget = QUALITY[this.quality].errorTarget;
+    // Menos trabajo de parseo por frame: evita picos al cargar teselas (NFR-001).
+    this.tiles.parseQueue.maxJobs = 1;
+    this.tiles.processNodeQueue.maxJobs = 8;
+    this.tiles.lruCache.maxBytesSize = 0.25 * 2 ** 30;
+    this.scene.add(this.tiles.group);
+    this.tiles.setCamera(this.camera);
+
+    // Solo el relieve: si los controles ven toda la escena, lanzan rayos contra fronteras y partículas cada frame.
+    this.controls = new GlobeControls(this.tiles.group, this.camera, canvas);
+    this.controls.setEllipsoid(this.tiles.ellipsoid, this.tiles.group);
+    this.controls.enableDamping = true;
+    this.controls.minAltitude = 0;
+    this.controls.minDistance = MIN_ALT;
+    this.controls.maxDistance = MAX_ALT + R;
+    // cualquier gesto interrumpe un vuelo (CAM-025)
+    this.controls.addEventListener('start', () => {
+      this.touch();
+      this.flight?.cancel('interrupted');
+    });
+    for (const ev of ['pointerdown', 'wheel', 'keydown'] as const)
+      canvas.addEventListener(ev, this.touch);
+
+    this.sun.position.set(1, 0.35, 0.6).multiplyScalar(R * 10);
+    this.scene.add(this.sun, new AmbientLight(0x8090b0, 0.35));
+    this.atmosphere = new Atmosphere(this.scene, this.sun);
+    this.labels = new Labels(opts.labelsRoot, opts.domains, (slug) => opts.onPick?.(slug));
+    this.life = new Life(this.scene, opts.domains, this.sun);
+    this.loadBorders(`${base}/world/domains.geojson`);
+    this.bindPointer(canvas);
+    addEventListener('resize', this.onResize);
+    this.resize();
+  }
+
+  static async init(opts: GlobeOptions): Promise<Globe> {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2');
+    if (!gl) throw new Error('unsupported');
+    // Sin GPU (SwiftShader, llvmpipe) el globo bloquea la página: mejor el atlas sin 3D (NFR-005).
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    const software = /swiftshader|llvmpipe|software/i.test(name);
+    if (software && !opts.allowSoftware) throw new Error('software');
+    // Perfil inicial: sin GPU, el mínimo; en táctiles (móviles), medio; si no, alto. Luego se ajusta por FPS.
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const g = new Globe(opts);
+    if ((opts.quality ?? 'auto') === 'auto')
+      g.applyQuality(software ? 'minimo' : coarse ? 'medio' : 'alto');
+    g.jumpTo({ lat: 8, lon: 0, alt: 1.5e7, heading: 0, pitch: 0 });
+    g.loop();
+    return g;
+  }
+
+  private async loadBorders(url: string) {
+    const res = await fetch(url);
+    const gj = (await res.json()) as { features: DomainFeature[] };
+    if (this.disposed) return;
+    this.features = gj.features;
+    this.borders = new Borders(this.scene, gj.features, this.opts.domains, this.tiles.ellipsoid);
+  }
+
+  // ——— cámara ———
+  private setView(v: CameraView) {
+    const e = this.tiles.ellipsoid;
+    e.getObjectFrame(
+      v.lat * DEG,
+      v.lon * DEG,
+      clamp(v.alt, MIN_ALT, MAX_ALT),
+      -v.heading * DEG,
+      (v.pitch - 90) * DEG,
+      0,
+      this.tmpM,
+      CAMERA_FRAME,
+    );
+    this.tmpM.decompose(this.camera.position, this.camera.quaternion, new Vector3());
+    this.camera.updateMatrixWorld();
+  }
+
+  getView(): CameraView {
+    const c = this.tiles.ellipsoid.getCartographicFromObjectFrame(
+      this.camera.matrixWorld,
+      {},
+      CAMERA_FRAME,
+    );
+    return {
+      lat: c.lat / DEG,
+      lon: c.lon / DEG,
+      alt: c.height,
+      heading: (((-c.azimuth / DEG) % 360) + 360) % 360 || 0,
+      pitch: clamp(c.elevation / DEG + 90, 0, 85),
+    };
+  }
+
+  /** Detiene gestos e inercia de los controles (antes y después de vuelos y saltos). */
+  private stopControls() {
+    const c = this.controls as unknown as {
+      resetState(): void;
+      dragInertia: Vector3;
+      rotationInertia: Vector2;
+      zoomDelta: number;
+    };
+    c.resetState();
+    c.dragInertia.set(0, 0, 0);
+    c.rotationInertia.set(0, 0);
+    c.zoomDelta = 0;
+  }
+
+  /** Marca actividad del usuario (reinicia el temporizador del modo órbita). */
+  poke() {
+    this.touch();
+  }
+
+  jumpTo(view: CameraView) {
+    this.flight?.cancel('interrupted');
+    this.stopControls();
+    this.setView(view);
+  }
+
+  flyTo(to: CameraView, o: { duration?: number } = {}): Promise<'done' | 'interrupted'> {
+    this.flight?.cancel('interrupted');
+    if (this.opts.reducedMotion) {
+      // CAM-027: fundido de 400 ms en lugar de vuelo
+      const c = this.opts.canvas;
+      c.style.transition = 'opacity 200ms';
+      c.style.opacity = '0';
+      return new Promise((res) =>
+        setTimeout(() => {
+          this.setView(to);
+          c.style.opacity = '1';
+          this.opts.onFlightEnd?.(to);
+          res('done');
+        }, 200),
+      );
+    }
+    const from = this.getView();
+    const plan = planFlight(from, to, this.camera.fov);
+    const duration = o.duration ?? plan.duration;
+    this.preload(to);
+    return new Promise((resolve) => {
+      const start = performance.now();
+      let slow = 0;
+      let raf = 0;
+      const step = () => {
+        let t = (performance.now() - start) / (duration + slow);
+        // CAM-024: si al 85 % el destino no ha cargado, alargar el tramo final (máx. +1,5 s)
+        if (t > 0.85 && slow < 1500 && stats(this.tiles).downloading > 0) {
+          slow += 16;
+          t = (performance.now() - start) / (duration + slow);
+        }
+        this.setView(plan.view(Math.min(t, 1)));
+        if (t >= 1) return finish('done');
+        raf = requestAnimationFrame(step);
+      };
+      const finish = (r: 'done' | 'interrupted') => {
+        cancelAnimationFrame(raf);
+        this.flight = null;
+        if (r === 'done') this.stopControls();
+        if (r === 'done') this.opts.onFlightEnd?.(this.getView());
+        resolve(r);
+      };
+      this.flight = { cancel: finish };
+      this.stopControls();
+      raf = requestAnimationFrame(step);
+    });
+  }
+
+  /** CAM-023: pide los tiles del destino antes de llegar (cámara fantasma). */
+  private preload(to: CameraView) {
+    const ghost = this.camera.clone();
+    const saved = this.camera.matrixWorld.clone();
+    this.setView(to);
+    ghost.position.copy(this.camera.position);
+    ghost.quaternion.copy(this.camera.quaternion);
+    ghost.updateMatrixWorld();
+    this.camera.matrixWorld.copy(saved);
+    this.camera.matrixWorld.decompose(this.camera.position, this.camera.quaternion, new Vector3());
+    this.camera.updateMatrixWorld();
+    this.tiles.setCamera(ghost);
+    this.tiles.setResolutionFromRenderer(ghost, this.renderer);
+    setTimeout(() => this.tiles.deleteCamera(ghost), 4000);
+  }
+
+  // ——— contenido ———
+  select(slug: string | null) {
+    this.borders?.select(slug);
+    this.labels.select(slug);
+  }
+
+  setLayer(id: LayerId, visible: boolean) {
+    if (id === 'fronteras') this.borders?.setVisible(visible);
+    if (id === 'etiquetas') this.labels.setVisible(visible);
+    if (id === 'nubes') this.atmosphere.clouds.visible = visible;
+    if (id === 'vida') this.life.setVisible(visible);
+    if (id === 'escudo') this.life.shield.visible = visible;
+    if (id === 'noche') this.life.setNight(visible);
+  }
+
+  setQuality(q: Quality) {
+    this.autoQuality = q === 'auto';
+    if (q !== 'auto') this.applyQuality(q);
+  }
+
+  private applyQuality(q: Exclude<Quality, 'auto'>) {
+    this.quality = q;
+    this.tiles.errorTarget = QUALITY[q].errorTarget;
+    this.atmosphere.clouds.visible = q === 'alto' || q === 'medio';
+    this.life.setDensity(q === 'alto' ? 1 : q === 'medio' ? 0.6 : q === 'bajo' ? 0.3 : 0.15);
+    this.resize();
+  }
+
+  /** Lat/lon del punto de superficie en coordenadas de pantalla (o null si es el espacio). */
+  pickLatLon(x: number, y: number) {
+    const rect = this.opts.canvas.getBoundingClientRect();
+    const ndc = new Vector2(
+      ((x - rect.left) / rect.width) * 2 - 1,
+      -((y - rect.top) / rect.height) * 2 + 1,
+    );
+    const ray = new Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const hit = this.tiles.ellipsoid.intersectRay(ray.ray, new Vector3());
+    if (!hit) return null;
+    const c = this.tiles.ellipsoid.getPositionToCartographic(hit, {});
+    return { lat: c.lat / DEG, lon: c.lon / DEG };
+  }
+
+  private bindPointer(canvas: HTMLCanvasElement) {
+    let down = { x: 0, y: 0, t: 0 };
+    let hoverRaf = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      if (moved > 5 || performance.now() - down.t > 400 || e.button !== 0) return;
+      const ll = this.pickLatLon(e.clientX, e.clientY);
+      this.opts.onPick?.(ll ? findDomain(this.features, ll.lon, ll.lat) : null);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons || hoverRaf) return;
+      hoverRaf = requestAnimationFrame(() => {
+        hoverRaf = 0;
+        const ll = this.pickLatLon(e.clientX, e.clientY);
+        const slug = ll ? findDomain(this.features, ll.lon, ll.lat) : null;
+        canvas.style.cursor = slug ? 'pointer' : '';
+        this.opts.onHover?.(slug);
+      });
+    });
+    canvas.addEventListener('dblclick', (e) => {
+      // CAM-004: vuelo corto al punto, altitud ÷ 3
+      const ll = this.pickLatLon(e.clientX, e.clientY);
+      if (!ll) return;
+      const v = this.getView();
+      this.flyTo({ ...v, ...ll, alt: Math.max(v.alt / 3, MIN_ALT) });
+    });
+    canvas.tabIndex = 0;
+    canvas.addEventListener('keydown', (e) => this.onKey(e));
+  }
+
+  /** CAM-006: flechas, +/−, Q/E, R. */
+  private onKey(e: KeyboardEvent) {
+    const v = this.getView();
+    const step = (v.alt / R) * 12;
+    const h = v.heading * DEG;
+    const move = (dn: number, de: number) => ({
+      ...v,
+      lat: clamp(v.lat + dn * Math.cos(h) - de * Math.sin(h), -89, 89),
+      lon: v.lon + (de * Math.cos(h) + dn * Math.sin(h)) / Math.max(Math.cos(v.lat * DEG), 0.1),
+    });
+    const map: Record<string, () => CameraView> = {
+      ArrowUp: () => move(step, 0),
+      ArrowDown: () => move(-step, 0),
+      ArrowLeft: () => move(0, -step),
+      ArrowRight: () => move(0, step),
+      '+': () => ({ ...v, alt: v.alt / 1.6 }),
+      '=': () => ({ ...v, alt: v.alt / 1.6 }),
+      '-': () => ({ ...v, alt: v.alt * 1.6 }),
+      q: () => ({ ...v, heading: v.heading - 15 }),
+      e: () => ({ ...v, heading: v.heading + 15 }),
+      r: () => ({ ...v, heading: 0 }),
+    };
+    const f = map[e.key] ?? map[e.key.toLowerCase()];
+    if (!f) return;
+    e.preventDefault();
+    this.flyTo(f(), { duration: e.key.toLowerCase() === 'r' ? 600 : 350 });
+  }
+
+  // ——— bucle ———
+  private resize() {
+    const c = this.opts.canvas;
+    const w = c.clientWidth || innerWidth;
+    const h = c.clientHeight || innerHeight;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
+  }
+
+  private loop = () => {
+    if (this.disposed) return;
+    this.frame = requestAnimationFrame(this.loop);
+    this.clock.update();
+    const dt = Math.min(this.clock.getDelta(), 0.1);
+    if (!this.flight) this.controls.update(dt);
+    this.controls.adjustCamera(this.camera);
+    this.camera.updateMatrixWorld();
+    this.tiles.update();
+    let v = this.getView();
+    // CIN-004: modo órbita tras 60 s sin interacción (nunca con movimiento reducido)
+    if (
+      !this.flight &&
+      !this.opts.reducedMotion &&
+      performance.now() - this.idleSince > 60_000 &&
+      v.alt > 3e6
+    ) {
+      v = { ...v, lon: v.lon + dt * 1.5 };
+      this.setView(v);
+    }
+    const t = this.clock.getElapsed();
+    this.atmosphere.update(this.camera, v.alt, t);
+    this.life.update(t, v.alt, this.camera);
+    this.borders?.update(v.alt);
+    // Perfil mínimo: dibuja uno de cada dos frames para no bloquear la página en equipos sin GPU.
+    if (this.quality !== 'minimo' || ++this.frameCount % 2 === 0)
+      this.renderer.render(this.scene, this.camera);
+    this.labels.update(this.camera, this.tiles.ellipsoid, v.alt, this.opts.canvas);
+    this.trackFps(dt);
+    const now = performance.now();
+    if (now - this.lastEmit > 100) {
+      this.lastEmit = now;
+      this.opts.onCamera?.(v);
+    }
+  };
+
+  /** Perfil automático (ATM-031): baja de calidad si la media cae bajo 45 FPS. */
+  private trackFps(dt: number) {
+    if (dt <= 0) return;
+    this.fpsSamples.push(1 / dt);
+    if (this.fpsSamples.length < 120) return;
+    const fps = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+    this.fpsSamples = [];
+    const down = { alto: 'medio', medio: 'bajo', bajo: 'minimo', minimo: 'minimo' } as const;
+    if (this.autoQuality && fps < 45 && this.quality !== 'minimo')
+      this.applyQuality(down[this.quality]);
+    this.opts.onQuality?.(this.quality, Math.round(fps));
+  }
+
+  /** Datos para el panel ?debug (PLN-020). */
+  debugInfo() {
+    const i = this.renderer.info;
+    return {
+      tiles: this.tiles.visibleTiles.size,
+      descargando: stats(this.tiles).downloading,
+      procesando: stats(this.tiles).parsing,
+      drawCalls: i.render.calls,
+      triangulos: i.render.triangles,
+      geometrias: i.memory.geometries,
+      texturas: i.memory.textures,
+      calidad: this.quality,
+    };
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.flight?.cancel('interrupted');
+    cancelAnimationFrame(this.frame);
+    removeEventListener('resize', this.onResize);
+    this.controls.dispose();
+    this.tiles.dispose();
+    this.labels.dispose();
+    this.renderer.dispose();
+  }
+}

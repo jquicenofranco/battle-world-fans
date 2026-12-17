@@ -23,7 +23,9 @@
     "verify": "pnpm check && pnpm licenses:check && pnpm test && pnpm build && pnpm size && pnpm test:e2e",
     "tiles:up": "docker compose up -d tiles",
     "tiles:down": "docker compose down",
-    "world:spike": "docker compose run --rm pipeline sh /pipeline/spike/build.sh"
+    "world:spike": "docker compose run --rm pipeline sh /pipeline/spike/build.sh",
+    "world:placeholder": "docker compose run --rm pipeline sh -c \"python3 /pipeline/world/placeholder.py && python3 /pipeline/world/detail.py\"",
+    "world:detail": "docker compose run --rm pipeline python3 /pipeline/world/detail.py"
   },
   "dependencies": {
     "3d-tiles-renderer": "0.5.5",

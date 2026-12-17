@@ -1,6 +1,6 @@
 # F04 — Contenido, UI, picking y búsqueda
 
-**Fase**: 4 · **Estado**: Borrador · **Depende de**: F02 · **NFR**: 005, 009 · **Constitución**: C-012, C-014, C-024
+**Fase**: 4 · **Estado**: Implementada en local (ver docs/ESTADO.md) · **Depende de**: F02 · **NFR**: 005, 009 · **Constitución**: C-012, C-014, C-024
 
 ## Objetivo
 

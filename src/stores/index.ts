@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Estado compartido UI ↔ motor (specs/architecture.md §3).
+import { atom, map } from 'nanostores';
+import type { CameraView } from '../engine/camera/math';
+
+export type LayerId =
+  'fronteras' | 'etiquetas' | 'nubes' | 'vida' | 'escudo' | 'noche' | 'minimapa';
+export type Quality = 'alto' | 'medio' | 'bajo' | 'minimo' | 'auto';
+export type EngineStatus = 'loading' | 'ready' | 'unsupported' | 'error';
+
+export const $camera = atom<CameraView | null>(null);
+export const $selection = atom<string | null>(null);
+export const $hover = atom<string | null>(null);
+export const $layers = map<Record<LayerId, boolean>>({
+  fronteras: true,
+  etiquetas: true,
+  nubes: true,
+  vida: true,
+  escudo: true,
+  noche: true,
+  minimapa: true,
+});
+export const $quality = atom<{ profile: Quality; applied: Exclude<Quality, 'auto'>; fps: number }>({
+  profile: 'auto',
+  applied: 'alto',
+  fps: 0,
+});
+export const $engineStatus = atom<EngineStatus>('loading');
+export const $spoilers = atom<boolean>(false);
+export const $tour = atom<string | null>(null);
+export const $caption = atom<string | null>(null);

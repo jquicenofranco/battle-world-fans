@@ -8,17 +8,19 @@ services:
       - "8090:8090"
     volumes:
       - ./docker/tiles/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./public/tiles:/srv/tiles:ro
+      - ./tiles:/srv/tiles:ro
     restart: unless-stopped
 
   pipeline:
-    # GDAL 3.13.3 estable (MIT) con Python y NumPy, fijado por digest. Solo bajo demanda.
-    image: ghcr.io/osgeo/gdal:ubuntu-small-3.13.3@sha256:64250faf833c06d4b21afce4c27190039ba7ab58d70f0eebc87cf77d929c0b40
+    # GDAL 3.13.3 + NumPy + pmtiles (docker/pipeline/Dockerfile). Solo bajo demanda.
+    build: docker/pipeline
+    image: battleworld-pipeline:1
     profiles: ["pipeline"]
     working_dir: /pipeline
     volumes:
       - ./pipeline:/pipeline:ro
-      - ./public/tiles:/tiles
+      - ./src/data:/data:ro
+      - ./tiles:/tiles
       # Trabajo pesado en un volumen de Docker (riesgo R12); solo el resultado se copia a /tiles.
       - pipeline-work:/work
 

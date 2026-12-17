@@ -1,6 +1,6 @@
 # F05 — Vida y efectos de dominio
 
-**Fase**: 5 · **Estado**: Borrador · **Depende de**: F03, F04 · **NFR**: 001, 002
+**Fase**: 5 · **Estado**: Implementada en local, parcial (ver docs/ESTADO.md) · **Depende de**: F03, F04 · **NFR**: 001, 002
 
 ## Objetivo
 
@@ -10,7 +10,7 @@
 
 ### Sistemas de vida (GPU)
 
-- **VID-001** Tráfico: partículas instanciadas que recorren `routes.geojson` (compute shader en WebGPU; en WebGL 2, animación en vertex shader por parámetro de tiempo). Caravana = punto cálido en tierra; barco = punto con estela sobre agua; nave = punto brillante a baja altura.
+- **VID-001** Tráfico: partículas instanciadas que recorren `routes.geojson`, animadas en el shader de vértices por parámetro de tiempo (WebGL, ADR 0006). Caravana = punto cálido en tierra; barco = punto con estela sobre agua; nave = punto brillante a baja altura.
 - **VID-002** Límite de partículas: Alto 50 000, Medio 20 000, Bajo 8 000.
 - **VID-003** Pulso urbano: las luces nocturnas respiran levemente con densidad según `lifeDensity`.
 - **VID-004** Humo/vapor con billboards + ruido en Metropolitia, Technopolis y Killville.

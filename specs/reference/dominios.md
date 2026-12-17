@@ -1,6 +1,6 @@
 # Catálogo de dominios (semilla de contenido)
 
-Fuente para crear `src/content/domains/*.md` (CNT-002). Es **referencia para inspirar diseño original**: los personajes son solo texto, nada se dibuja (C-012), y los cuerpos de las fichas se redactan desde cero (C-014). Todo entra con `verified: false` hasta revisar gobernante y habitantes contra el cómic.
+Datos tomados de **Wikipedia** (artículo «Battleworld», https://en.wikipedia.org/wiki/Battleworld, CC BY-SA 4.0); la fuente se cita en el sitio (C-048). Fuente para crear `src/content/domains/*.md` (CNT-002). Es **referencia para inspirar diseño original**: los personajes son solo texto, nada se dibuja (C-012), y los cuerpos de las fichas se redactan desde cero (C-014). Todo entra con `verified: false` hasta revisar gobernante y habitantes contra el cómic.
 
 Convenciones: `slug` = nombre de archivo, kebab-case ASCII. `Estado` = situación al inicio de la historia; los cambios van en `rulers[].period` (`inicio`/`final`). 55 entradas: 51 con geografía o capa propia + sol, Knowhere, Mojo dot Mojo y Zona Negativa.
 

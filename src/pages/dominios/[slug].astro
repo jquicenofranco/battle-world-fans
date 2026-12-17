@@ -1,0 +1,98 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { getCollection, getEntry, render } from 'astro:content';
+import Sources from '../../components/Sources.astro';
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+import { REGION_NAMES, STATUS_NAMES } from '../../lib/domains';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('domains');
+  return docs.map((d) => ({ params: { slug: d.id }, props: { entry: d } }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const parent = d.parent ? await getEntry(d.parent) : null;
+const children = (await getCollection('domains')).filter((x) => x.data.parent?.id === entry.id);
+const characters = (await getCollection('characters')).filter((c) =>
+  c.data.domains.some((r) => r.id === entry.id),
+);
+const PERIOD = { inicio: 'al principio', final: 'al final', toda: '' } as const;
+const finalRulers = d.rulers.filter((r) => r.period === 'final');
+const visibleRulers = d.rulers.filter((r) => r.period !== 'final');
+const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name;
+---
+
+<AtlasLayout title={d.name} description={firstSentence}>
+  <article style={`--c:${d.palette.primary}; --accent:${d.palette.accent}`}>
+    <p class="kicker">
+      <span class="swatch" aria-hidden="true"></span>Dominio {d.number} · {REGION_NAMES[d.region]}
+    </p>
+    <h1>{d.name}</h1>
+    {!d.verified && <p class="badge">Datos pendientes de verificar contra el cómic</p>}
+
+    <dl class="facts">
+      <dt>Estado</dt>
+      <dd>{STATUS_NAMES[d.status]}</dd>
+      {visibleRulers.length > 0 && (
+        <>
+          <dt>Gobierno</dt>
+          <dd>{visibleRulers.map((r) => `${r.name}${PERIOD[r.period] ? ` (${PERIOD[r.period]})` : ''}`).join(', ')}</dd>
+        </>
+      )}
+      {d.inhabitants.length > 0 && (
+        <>
+          <dt>Habitantes</dt>
+          <dd>{d.inhabitants.join('; ')}</dd>
+        </>
+      )}
+      {d.originReality && (
+        <>
+          <dt>Realidad de origen</dt>
+          <dd>{d.originReality}</dd>
+        </>
+      )}
+      {d.series.length > 0 && (
+        <>
+          <dt>Aparece en</dt>
+          <dd>{d.series.join(', ')}</dd>
+        </>
+      )}
+      {parent && (
+        <>
+          <dt>Forma parte de</dt>
+          <dd><a href={`/dominios/${parent.id}`}>{parent.data.name}</a></dd>
+        </>
+      )}
+      {children.length > 0 && (
+        <>
+          <dt>Incluye</dt>
+          <dd>{children.map((c, i) => (<>{i > 0 && ', '}<a href={`/dominios/${c.id}`}>{c.data.name}</a></>))}</dd>
+        </>
+      )}
+    </dl>
+
+    {finalRulers.length > 0 && (
+      <details class="spoiler">
+        <summary>Spoiler: quién gobierna al final</summary>
+        <p>{finalRulers.map((r) => r.name).join(', ')}</p>
+      </details>
+    )}
+
+    <Content />
+
+    {(entry.body ?? "").includes("class=\"spoiler\"") || (finalRulers.length > 0) ? <p class="spoiler-hint">Esta ficha tiene spoilers ocultos. Puedes mostrarlos en «Capas».</p> : null}
+
+    {characters.length > 0 && (
+      <section>
+        <h2>Personajes</h2>
+        <ul class="grid-list">
+          {characters.map((c) => <li><a href={`/personajes/${c.id}`}>{c.data.name}</a></li>)}
+        </ul>
+      </section>
+    )}
+    <Sources />
+    <p><a href="/dominios">← Todos los dominios</a></p>
+  </article>
+</AtlasLayout>

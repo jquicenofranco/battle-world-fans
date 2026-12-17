@@ -1,0 +1,61 @@
+{
+  "tours": [
+    {
+      "id": "capitales",
+      "name": "Las grandes capitales",
+      "steps": [
+        {
+          "slug": "doomstadt",
+          "caption": "Doomstadt, la capital: todo camino del planeta termina aquí.",
+          "pause": 4000
+        },
+        {
+          "slug": "dominio-2099",
+          "caption": "2099, la megaciudad de neón del este.",
+          "pause": 3500
+        },
+        {
+          "slug": "egyptia",
+          "caption": "Egyptia: un río verde en mitad del desierto.",
+          "pause": 3500
+        },
+        {
+          "slug": "kun-lun",
+          "caption": "K'un-L'un, entre montañas y puentes colgantes.",
+          "pause": 3500
+        },
+        {
+          "slug": "monarquia-de-m",
+          "caption": "La Monarquía de M, capital imperial del norte.",
+          "pause": 3500
+        }
+      ]
+    },
+    {
+      "id": "escudo",
+      "name": "Al sur del Escudo",
+      "steps": [
+        {
+          "slug": "westchester",
+          "caption": "Westchester: los suburbios templados del sur.",
+          "pause": 3000
+        },
+        {
+          "slug": "el-escudo",
+          "caption": "El Escudo: una muralla de costa a costa.",
+          "pause": 4500
+        },
+        {
+          "slug": "deadlands",
+          "caption": "Deadlands, la tierra muerta al otro lado.",
+          "pause": 3500
+        },
+        {
+          "slug": "perfection",
+          "caption": "Perfection: metal pulido y ciudades sin vida.",
+          "pause": 3500
+        }
+      ]
+    }
+  ]
+}

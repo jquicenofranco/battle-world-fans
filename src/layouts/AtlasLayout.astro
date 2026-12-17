@@ -2,8 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import '@fontsource-variable/inter';
 import '../styles/global.css';
+import { getCollection } from 'astro:content';
 import { ClientRouter } from 'astro:transitions';
-import { LEGAL_NOTICE, SITE_NAME } from '../lib/site';
+import GlobeApp from '../components/GlobeApp.svelte';
+import Layers from '../components/Layers.svelte';
+import Search from '../components/Search.svelte';
+import Tour from '../components/Tour.svelte';
+import { domainInfos } from '../lib/domains';
+import { LEGAL_NOTICE, SITE_NAME, TILES_URL } from '../lib/site';
 
 interface Props {
   title: string;
@@ -12,6 +18,16 @@ interface Props {
 
 const { title, description } = Astro.props;
 const fullTitle = title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
+const domains = await domainInfos();
+const characters = await getCollection('characters');
+const searchItems = [
+  ...domains.map((d) => ({ label: d.name, href: `/dominios/${d.slug}`, kind: 'dominio' })),
+  ...characters.map((c) => ({
+    label: c.data.name,
+    href: `/personajes/${c.id}`,
+    kind: 'personaje',
+  })),
+];
 ---
 
 <!doctype html>
@@ -23,21 +39,37 @@ const fullTitle = title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="preconnect" href={TILES_URL} crossorigin />
     <title>{fullTitle}</title>
     <ClientRouter />
+    <script is:inline>
+      // CIN-011: modo spoiler (oculto por defecto), guardado en localStorage (sin cookies, C-022)
+      const applySpoilers = () =>
+        document.documentElement.classList.toggle('spoilers', localStorage.getItem('bw-spoilers') === '1');
+      applySpoilers();
+      document.addEventListener('astro:after-swap', applySpoilers);
+    </script>
   </head>
   <body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
     <!-- El globo vive aquí y persiste entre páginas (ARQ-01, BASE-003). -->
-    <div id="globe-root" transition:persist="globe" aria-hidden="true"></div>
+    <div id="globe-root" transition:persist="globe">
+      <GlobeApp client:only="svelte" domains={domains} tilesBaseUrl={TILES_URL} />
+    </div>
 
     <header class="topbar">
       <a class="brand" href="/">{SITE_NAME}</a>
+      <Search client:idle items={searchItems} transition:persist="search" />
       <nav aria-label="Principal">
+        <a href="/dominios">Dominios</a>
+        <a href="/personajes">Personajes</a>
         <a href="/acerca">Acerca de</a>
+        <Tour client:idle transition:persist="tour" />
+        <Layers client:idle transition:persist="layers" />
       </nav>
     </header>
 
-    <main id="contenido" class="panel">
+    <main id="contenido" class="panel" tabindex="-1">
       <slot />
     </main>
 

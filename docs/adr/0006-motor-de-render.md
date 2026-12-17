@@ -1,6 +1,6 @@
 # ADR 0006 — Motor de render: WebGPURenderer o WebGLRenderer
 
-- **Estado**: Propuesta — pendiente de decisión del propietario
+- **Estado**: Aceptada (2026-12-17): opción B, `WebGLRenderer`. Se reevalúa WebGPU al empezar F03 y F05 con `/lab/motor`.
 - **Specs**: PLN-010, PLN-013, PLN-014, ATM-010, ATM-011, VID-001; riesgo R1
 
 ## Contexto

@@ -1,6 +1,6 @@
 # F02 — Cámara pro
 
-**Fase**: 2 · **Estado**: Borrador · **Depende de**: F01 · **NFR**: 001, 002, 003
+**Fase**: 2 · **Estado**: Implementada en local (ver docs/ESTADO.md) · **Depende de**: F01 · **NFR**: 001, 002, 003
 
 ## Objetivo
 

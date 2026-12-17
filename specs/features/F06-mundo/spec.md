@@ -1,6 +1,6 @@
 # F06 — Pipeline del mundo final y hitos 3D
 
-**Fase**: 6 · **Estado**: Borrador · **Depende de**: F01 (pipeline placeholder), F04 (fronteras) · **NFR**: 006, 007, 008 · **Constitución**: C-010..C-013, C-019
+**Fase**: 6 · **Estado**: Parcial: placeholder + detalle de Doomstadt (ver docs/ESTADO.md) · **Depende de**: F01 (pipeline placeholder), F04 (fronteras) · **NFR**: 006, 007, 008 · **Constitución**: C-010..C-013, C-019
 
 ## Objetivo
 
@@ -17,8 +17,8 @@ Sustituir el placeholder por el arte definitivo, servido en local, con Doomstadt
 - **MUN-003b** El generador de relieve y textura DEBE ser el mismo código del placeholder de F01 ampliado (no un segundo pipeline), con parámetros por dominio en un archivo de configuración.
 - **MUN-004** Capas auxiliares: máscara de agua, distancia a costa, emisivo nocturno, máscara de biomas especiales (Escudo, Deadlands, gamma de Greenland).
 - **MUN-005** Georreferenciación ficticia EPSG:4326 con GDAL (`gdal_translate -a_srs EPSG:4326 -a_ullr -180 90 180 -90`).
-- **MUN-006** Imagen: WebP q82, niveles 0–9 globales, esquema de ADR 0002.
-- **MUN-007** Relieve: quantized mesh con normales por vértice, niveles 0–10.
+- **MUN-006** Imagen: WebP, XYZ Web Mercator, niveles 0–7 globales (ADR 0002).
+- **MUN-007** Relieve: teselas Terrarium (PNG), XYZ Web Mercator, niveles 0–6 globales; las zonas de alto detalle añaden niveles (MUN-008).
 - **MUN-008** Zonas de alto detalle (Doomstadt + ~10 ciudades): relieve e imagen hasta nivel 15 (~5 m/px), en PMTiles separados por zona.
 - **MUN-009** Las "costuras" entre dominios (cambio brusco de bioma/color/altura) DEBEN ser visibles en la textura, reforzadas por un borde sutil en el shader del terreno.
 - **MUN-010** Vectores dibujados en QGIS sobre la textura base y simplificados con mapshaper.

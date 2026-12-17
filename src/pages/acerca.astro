@@ -1,7 +1,7 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import AtlasLayout from '../layouts/AtlasLayout.astro';
-import { LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../lib/site';
+import { DATA_SOURCES, LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../lib/site';
 ---
 
 <AtlasLayout title="Acerca de" description="Qué es Battleworld Atlas, aviso legal y cómo pedir el retiro de contenido.">
@@ -10,6 +10,19 @@ import { LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../lib/site';
     Battleworld Atlas es un proyecto de fans: un globo interactivo y una guía de viaje imaginaria por
     los dominios de Battleworld. No tiene anuncios, tienda ni donaciones, no usa cookies de rastreo y
     no guarda datos personales.
+  </p>
+
+  <h2>Fuentes</h2>
+  <p>
+    Los datos de dominios y personajes (quién gobierna, quién vive allí, en qué series aparecen) se
+    tomaron de:
+  </p>
+  <ul>
+    {DATA_SOURCES.map((s) => <li><a href={s.url} rel="external noopener">{s.name}</a>, bajo licencia {s.license}.</li>)}
+  </ul>
+  <p>
+    Los textos de las fichas están escritos desde cero por el proyecto; de la fuente solo se toman
+    datos. Si encuentras un error, escríbenos.
   </p>
 
   <h2>Aviso legal</h2>

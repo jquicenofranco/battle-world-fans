@@ -1,0 +1,28 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { getCollection } from 'astro:content';
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+import { REGION_NAMES } from '../../lib/domains';
+
+const docs = (await getCollection('domains')).sort((a, b) =>
+  a.data.name.localeCompare(b.data.name, 'es'),
+);
+const regions = Object.keys(REGION_NAMES).filter((r) => docs.some((d) => d.data.region === r));
+---
+
+<AtlasLayout title="Dominios" description="Los 55 dominios de Battleworld, por región.">
+  <h1>Dominios</h1>
+  <p>Battleworld es un mosaico de {docs.length} dominios. Elige uno para volar hasta él y leer su ficha.</p>
+  {regions.map((r) => (
+    <section>
+      <h2>{REGION_NAMES[r]}</h2>
+      <ul class="grid-list">
+        {docs.filter((d) => d.data.region === r).map((d) => (
+          <li style={`--c:${d.data.palette.primary}`}>
+            <span class="swatch" aria-hidden="true"></span><a href={`/dominios/${d.id}`}>{d.data.name}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</AtlasLayout>

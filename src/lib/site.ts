@@ -8,3 +8,15 @@ export const LEGAL_NOTICE =
 
 /** Contacto para solicitudes de retiro (C-017, decisión Q1). */
 export const TAKEDOWN_EMAIL = 'juan_camilo_quiceno@hotmail.com';
+
+/** Servidor de teselas: el contenedor `tiles` en desarrollo (ADR 0003). */
+export const TILES_URL: string = import.meta.env?.PUBLIC_TILES_URL ?? 'http://localhost:8090'; // env ausente fuera de Vite (Playwright)
+
+/** Fuente de los datos de dominios y personajes (los textos son propios, C-014; atribución C-048). */
+export const DATA_SOURCES = [
+  {
+    name: 'Wikipedia, artículo «Battleworld»',
+    url: 'https://en.wikipedia.org/wiki/Battleworld',
+    license: 'CC BY-SA 4.0',
+  },
+] as const;

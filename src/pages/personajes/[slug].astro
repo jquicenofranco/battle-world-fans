@@ -1,0 +1,29 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { getCollection, getEntries, render } from 'astro:content';
+import Sources from '../../components/Sources.astro';
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+
+export async function getStaticPaths() {
+  const chars = await getCollection('characters');
+  return chars.map((c) => ({ params: { slug: c.id }, props: { entry: c } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const domains = await getEntries(entry.data.domains);
+---
+
+<AtlasLayout title={entry.data.name} description={entry.data.summary}>
+  <p class="kicker">Personaje</p>
+  <h1>{entry.data.name}</h1>
+  <p><strong>{entry.data.role}</strong></p>
+  <p>{entry.data.summary}</p>
+  <Content />
+  {(entry.body ?? "").includes("class=\"spoiler\"") ? <p class="spoiler-hint">Esta ficha tiene spoilers ocultos. Puedes mostrarlos en «Capas».</p> : null}
+  <h2>Dominios</h2>
+  <ul class="grid-list">
+    {domains.map((d) => <li style={`--c:${d.data.palette.primary}`}><span class="swatch" aria-hidden="true"></span><a href={`/dominios/${d.id}`}>{d.data.name}</a></li>)}
+  </ul>
+  <Sources />
+  <p><a href="/personajes">← Todos los personajes</a></p>
+</AtlasLayout>

@@ -1,6 +1,6 @@
 # F03 — Atmósfera, astros, océano y calidad adaptativa
 
-**Fase**: 3 · **Estado**: Borrador (bloqueado por spike R1) · **Depende de**: F01, F02
+**Fase**: 3 · **Estado**: Implementada en local, parcial (ver docs/ESTADO.md) · **Depende de**: F01, F02
 
 ## Objetivo
 
@@ -32,7 +32,7 @@ Verificar que @takram/three-atmosphere y three-clouds funcionan con `WebGPURende
 
 ### Postprocesado
 
-- **ATM-030** Tone mapping AgX, exposición automática suave, bloom solo en emisivos, TAA o SMAA, aberración cromática opcional (off por defecto), todo en el pipeline nodal con pases combinados.
+- **ATM-030** Tone mapping AgX, exposición suave, bloom solo en emisivos y SMAA, con la librería libre `postprocessing` (pmndrs) sobre WebGL (ADR 0006); aberración cromática opcional (off por defecto).
 
 ### Calidad adaptativa
 
