@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // F06: los 7 hitos 3D (MUN-030), modelados por código con primitivas (diseño original).
-// shortcut: geometría procedural sin LOD/impostor ni glTF; pasar a modelos Blender/Higgsfield cuando se aprueben (MUN-030b).
+// Las pirámides de Egyptia cargan además una malla glTF (Higgsfield, piloto H1) al acercarse; el resto,
+// procedural. shortcut: solo 1 de 7 hitos en glTF; generar los demás si el piloto convence (MUN-030b).
 import {
   AmbientLight,
   Box3,
@@ -323,6 +324,8 @@ interface Landmark {
   sprite?: Sprite;
   /** Sin impostor: el tramo del Escudo es demasiado largo para una foto. */
   noImpostor?: boolean;
+  /** Malla glTF que sustituye a la procedural al acercarse (se descarga una sola vez). */
+  glb?: { url: string; width: number; loading?: boolean };
 }
 
 export class Landmarks {
@@ -364,6 +367,8 @@ export class Landmarks {
     add('killiseum', killiseum());
     add('weirdworld', islaWeirdworld(), 18 * KM);
     add('egyptia', piramides());
+    const eg = this.items.find((i) => i.slug === 'egyptia');
+    if (eg) eg.glb = { url: `${import.meta.env.BASE_URL}models/piramides.glb`, width: 12 * KM };
     // el tramo del Escudo va en coordenadas del mundo, relativo a su centro
     const up0 = new Vector3(...ecef(-45, 0)).normalize();
     const wall = tramoEscudo(-12, 12, up0.clone().multiplyScalar(R));
@@ -421,6 +426,7 @@ export class Landmarks {
         it.obj.traverse((m) => {
           if (m.userData.detail) m.visible = level === 0;
         });
+      if (it.glb && !it.glb.loading && on && dist < 600 * KM) this.loadGlb(it);
       if (level === 2 && !it.noImpostor && !it.sprite) it.sprite = this.impostor(it);
       if (it.sprite) it.sprite.visible = level === 2;
       if (it.slug === 'weirdworld') this.shadow.visible = level <= 1;
@@ -439,6 +445,40 @@ export class Landmarks {
   }
 
   /** Foto del modelo con cámara ortográfica (una vez por hito) para usarla de lejos. */
+  /** Cambia el modelo procedural por la malla glTF; si falla, se queda el procedural. */
+  private async loadGlb(it: Landmark) {
+    const glb = it.glb;
+    if (!glb) return;
+    glb.loading = true;
+    try {
+      const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+        import('three/examples/jsm/loaders/GLTFLoader.js'),
+        import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+      ]);
+      const m = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(glb.url)).scene;
+      const box = new Box3().setFromObject(m);
+      const size = box.getSize(new Vector3());
+      const k = glb.width / Math.max(size.x, size.z);
+      m.scale.setScalar(k);
+      m.position.set(
+        (-(box.min.x + box.max.x) / 2) * k,
+        -box.min.y * k,
+        (-(box.min.z + box.max.z) / 2) * k,
+      );
+      it.obj.traverse((o) => (o as Mesh).geometry?.dispose());
+      it.obj.clear();
+      it.obj.add(m);
+      if (it.sprite) {
+        it.sprite.removeFromParent();
+        it.sprite.material.map?.dispose();
+        it.sprite.material.dispose();
+        delete it.sprite;
+      }
+    } catch (e) {
+      console.warn('No se pudo cargar el hito glTF', e);
+    }
+  }
+
   private impostor(it: Landmark) {
     const { obj } = it;
     const parent = obj.parent;
