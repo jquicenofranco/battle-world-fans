@@ -2,6 +2,7 @@
 <!-- Buscador (F04, CNT-040): nombres al instante y, desde 3 letras, texto completo con Pagefind. -->
 <script lang="ts">
 import { navigate } from 'astro:transitions/client';
+import { href, stripBase } from '../lib/site';
 
 type Item = { label: string; href: string; kind: string; excerpt?: string[] };
 type PfData = { url: string; excerpt: string; meta: { title?: string } };
@@ -36,7 +37,7 @@ $effect(() => {
   const query = q.trim();
   full = [];
   if (query.length < 3) return;
-  pagefind ??= import(/* @vite-ignore */ '/pagefind/pagefind.js').catch(() => null);
+  pagefind ??= import(/* @vite-ignore */ href('/pagefind/pagefind.js')).catch(() => null);
   pagefind
     .then((pf) => pf?.search(query))
     .then((r) => Promise.all((r?.results ?? []).slice(0, 13).map((x) => x.data())))
@@ -44,11 +45,11 @@ $effect(() => {
       if (query !== q.trim()) return;
       full = data
         .map((d) => {
-          const href = d.url.replace(/\/$/, '');
+          const path = stripBase(d.url).replace(/\/$/, ''); // Pagefind ya trae la ruta base
           return {
-            label: d.meta.title ?? href,
-            href,
-            kind: KIND[href.split('/')[1]] ?? '',
+            label: d.meta.title ?? path,
+            href: href(path),
+            kind: KIND[path.split('/')[1]] ?? '',
             excerpt: d.excerpt.split(/<\/?mark>/).map(toText),
           };
         })

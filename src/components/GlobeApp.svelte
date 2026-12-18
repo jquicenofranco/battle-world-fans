@@ -6,6 +6,7 @@ import { onMount } from 'svelte';
 import tours from '../data/tours.json';
 import { type CameraView, formatHash, parseHash, viewForBBox } from '../engine/camera/math';
 import type { DomainInfo, Globe, PlaceInfo } from '../engine/Globe';
+import { href, stripBase } from '../lib/site';
 import {
   $camera as camera,
   $caption as caption,
@@ -55,7 +56,7 @@ async function viewFor(slug: string): Promise<CameraView | null> {
 }
 
 async function syncRoute(fly: boolean) {
-  const slug = slugFromPath(location.pathname);
+  const slug = slugFromPath(stripBase(location.pathname));
   selection.set(slug);
   globe?.select(slug);
   if (skipFly) {
@@ -81,7 +82,7 @@ async function runTour(id: string) {
     if (!v) continue;
     caption.set(step.caption);
     skipFly = true;
-    navigate(`/dominios/${step.slug}`);
+    navigate(href(`/dominios/${step.slug}`));
     if ((await globe.flyTo(v)) === 'interrupted') break;
     await sleep(step.pause);
   }
@@ -137,9 +138,10 @@ onMount(() => {
           hoverName = s ? (domains.find((d) => d.slug === s)?.name ?? null) : null;
         },
         onPick: (s) => {
-          if (s && s !== slugFromPath(location.pathname)) navigate(`/dominios/${s}`);
+          if (s && s !== slugFromPath(stripBase(location.pathname)))
+            navigate(href(`/dominios/${s}`));
         },
-        onPickPlace: (s) => navigate(`/lugares/${s}`),
+        onPickPlace: (s) => navigate(href(`/lugares/${s}`)),
         onQuality: (applied, fps) => quality.set({ ...quality.get(), applied, fps }),
         onTime: (hour) => time.set({ ...time.get(), hour }),
       });
@@ -150,7 +152,10 @@ onMount(() => {
       for (const [k, v] of Object.entries(layers.get())) globe.setLayer(k as never, v);
       status.set('ready');
       const firstVisit =
-        !localStorage.getItem('bw-intro') && location.pathname === '/' && !fromHash && !reduced;
+        !localStorage.getItem('bw-intro') &&
+        stripBase(location.pathname) === '/' &&
+        !fromHash &&
+        !reduced;
       if (firstVisit && !navigator.webdriver) playIntro();
       else await syncRoute(!fromHash);
       if (params.has('debug')) setInterval(() => (debug = globe?.debugInfo() ?? null), 500);
@@ -218,7 +223,7 @@ onMount(() => {
 </script>
 
 {#if poster && $status !== 'ready'}
-  <img class="globe-poster" src="/planeta.webp" alt="" width="720" height="732" fetchpriority="high" />
+  <img class="globe-poster" src={href('/planeta.webp')} alt="" width="720" height="732" fetchpriority="high" />
 {/if}
 <canvas bind:this={canvas} class="globe-canvas" class:ready={$status === 'ready'} aria-label="Globo 3D de Battleworld. Arrastra para girar, rueda para acercar; flechas, + y − con el teclado."></canvas>
 <div bind:this={labelsRoot} class="globe-labels" aria-hidden="true"></div>

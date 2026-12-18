@@ -3,6 +3,7 @@
 import { getCollection, getEntry, render } from 'astro:content';
 import Sources from '../../components/Sources.astro';
 import AtlasLayout from '../../layouts/AtlasLayout.astro';
+import { href } from '../../lib/site';
 
 export async function getStaticPaths() {
   const places = await getCollection('places');
@@ -21,9 +22,9 @@ const description = (entry.body ?? '').trim().split('\n')[0]?.slice(0, 155) ?? e
   <div data-fly={fly} data-pagefind-body>
     <p class="kicker">Lugar</p>
     <h1>{entry.data.name}</h1>
-    {domain && <p>En <a href={`/dominios/${domain.id}`}>{domain.data.name}</a></p>}
+    {domain && <p>En <a href={href(`/dominios/${domain.id}`)}>{domain.data.name}</a></p>}
     <Content />
-    <p><a href={`/lugares/${entry.id}#${fly}`}>Volar aquí</a></p>
+    <p><a href={href(`/lugares/${entry.id}#${fly}`)}>Volar aquí</a></p>
     <Sources />
   </div>
 </AtlasLayout>

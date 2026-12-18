@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { getCollection } from 'astro:content';
 import AtlasLayout from '../../layouts/AtlasLayout.astro';
+import { href } from '../../lib/site';
 
 const chars = (await getCollection('characters')).sort((a, b) =>
   a.data.name.localeCompare(b.data.name, 'es'),
@@ -12,6 +13,6 @@ const chars = (await getCollection('characters')).sort((a, b) =>
   <h1>Personajes</h1>
   <p>Fichas breves de quienes gobiernan o habitan los dominios. Sin imágenes: solo su papel en el atlas.</p>
   <ul class="grid-list">
-    {chars.map((c) => <li><a href={`/personajes/${c.id}`}>{c.data.name}</a> <small>— {c.data.role}</small></li>)}
+    {chars.map((c) => <li><a href={href(`/personajes/${c.id}`)}>{c.data.name}</a> <small>— {c.data.role}</small></li>)}
   </ul>
 </AtlasLayout>

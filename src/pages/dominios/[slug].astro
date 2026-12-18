@@ -4,6 +4,7 @@ import { getCollection, getEntry, render } from 'astro:content';
 import Sources from '../../components/Sources.astro';
 import AtlasLayout from '../../layouts/AtlasLayout.astro';
 import { REGION_NAMES, STATUS_NAMES } from '../../lib/domains';
+import { href } from '../../lib/site';
 
 export async function getStaticPaths() {
   const docs = await getCollection('domains');
@@ -63,13 +64,13 @@ const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name
       {parent && (
         <>
           <dt>Forma parte de</dt>
-          <dd><a href={`/dominios/${parent.id}`}>{parent.data.name}</a></dd>
+          <dd><a href={href(`/dominios/${parent.id}`)}>{parent.data.name}</a></dd>
         </>
       )}
       {children.length > 0 && (
         <>
           <dt>Incluye</dt>
-          <dd>{children.map((c, i) => (<>{i > 0 && ', '}<a href={`/dominios/${c.id}`}>{c.data.name}</a></>))}</dd>
+          <dd>{children.map((c, i) => (<>{i > 0 && ', '}<a href={href(`/dominios/${c.id}`)}>{c.data.name}</a></>))}</dd>
         </>
       )}
     </dl>
@@ -89,7 +90,7 @@ const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name
       <section>
         <h2>Lugares destacados</h2>
         <ul class="grid-list">
-          {places.map((p) => <li><a href={`/lugares/${p.id}`}>{p.data.name}</a></li>)}
+          {places.map((p) => <li><a href={href(`/lugares/${p.id}`)}>{p.data.name}</a></li>)}
         </ul>
       </section>
     )}
@@ -98,11 +99,11 @@ const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name
       <section>
         <h2>Personajes</h2>
         <ul class="grid-list">
-          {characters.map((c) => <li><a href={`/personajes/${c.id}`}>{c.data.name}</a></li>)}
+          {characters.map((c) => <li><a href={href(`/personajes/${c.id}`)}>{c.data.name}</a></li>)}
         </ul>
       </section>
     )}
     <Sources />
-    <p><a href="/dominios">← Todos los dominios</a></p>
+    <p><a href={href('/dominios')}>← Todos los dominios</a></p>
   </article>
 </AtlasLayout>

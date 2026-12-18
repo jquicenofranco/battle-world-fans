@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // CIN-021: portada en inglés. Las fichas siguen en español (contenido en inglés opcional).
 import AtlasLayout from '../../layouts/AtlasLayout.astro';
-import { SITE_NAME } from '../../lib/site';
+import { href, SITE_NAME } from '../../lib/site';
 ---
 
 <AtlasLayout
@@ -20,7 +20,7 @@ import { SITE_NAME } from '../../lib/site';
   </ul>
   <p>
     The domain and character guides are only available in Spanish for now:
-    <a href="/dominios" hreflang="es">domain list</a>, or start with the capital,
-    <a href="/dominios/doomstadt" hreflang="es">Doomstadt</a>.
+    <a href={href('/dominios')} hreflang="es">domain list</a>, or start with the capital,
+    <a href={href('/dominios/doomstadt')} hreflang="es">Doomstadt</a>.
   </p>
 </AtlasLayout>

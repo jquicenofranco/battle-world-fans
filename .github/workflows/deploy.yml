@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Publica el sitio en GitHub Pages. Las teselas no viven en git: se bajan de la Release «teselas-v1».
+name: Desplegar en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  BASE_PATH: /battle-world-fans
+  SITE_URL: https://jquicenofranco.github.io
+  PUBLIC_TILES_URL: /battle-world-fans/tiles
+  TILES_RELEASE: teselas-v1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Chromium solo para dibujar las tarjetas Open Graph al compilar.
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: Bajar teselas de la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TILES_RELEASE" --repo "$GITHUB_REPOSITORY" --dir dist/tiles/world
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Entorno protegido: solo desde main y con aprobación del mantenedor.
+    environment:
+      name: production
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

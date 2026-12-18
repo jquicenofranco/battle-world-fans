@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
 // MUN-011: detalle de suelo por bioma a pocos km de la cámara, para que el relieve no se vea
 // borroso al acercarse. Ruido procedural en el shader del relieve (más los suelos tileables de 5 dominios, ver SUELOS):
 // hierba en lo verde, ondas de arena en lo arenoso, roca en lo demás. Se apaga por encima de ~9 km.
@@ -11,6 +12,7 @@ import {
   TextureLoader,
   Vector3,
 } from 'three';
+import { href } from '../../lib/site';
 import { ecef } from './life';
 
 // VID-022: desaturación local de Deadlands (centro y radio de src/data/layout.json), visible a cualquier altura.
@@ -46,13 +48,10 @@ function loadSuelos() {
   for (const d of SUELOS) {
     const slot = uniforms[`bwSuelo${d.i}`];
     if (!slot || slot.value) continue;
-    const t = new TextureLoader().load(
-      `${import.meta.env.BASE_URL}textures/suelo-${d.file}.webp`,
-      () => {
-        const on = uniforms[`bwSueloOn${d.i}`];
-        if (on) on.value = 1;
-      },
-    );
+    const t = new TextureLoader().load(href(`/textures/suelo-${d.file}.webp`), () => {
+      const on = uniforms[`bwSueloOn${d.i}`];
+      if (on) on.value = 1;
+    });
     t.wrapS = t.wrapT = RepeatWrapping;
     t.colorSpace = SRGBColorSpace;
     slot.value = t;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
 // F06: los 7 hitos 3D (MUN-030), modelados por código con primitivas (diseño original).
 // Cada hito carga al acercarse su malla glTF (Higgsfield, H1) y la procedural queda de respaldo y para
 // el impostor lejano. El tramo del Escudo es solo procedural: 24° de muro no caben en una malla.
@@ -35,6 +36,7 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { href } from '../../lib/site';
 import { R } from '../camera/math';
 import type { DomainInfo } from '../Globe';
 import { ecef } from './life';
@@ -349,7 +351,7 @@ export class Landmarks {
       const size = new Box3().setFromObject(obj).getSize(new Vector3());
       const glb = model
         ? {
-            url: `${import.meta.env.BASE_URL}models/${model}.glb`,
+            url: href(`/models/${model}.glb`),
             width: Math.max(size.x, size.z) * 0.5,
           }
         : undefined;

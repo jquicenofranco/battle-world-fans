@@ -12,7 +12,7 @@ import Search from '../components/Search.svelte';
 import Tour from '../components/Tour.svelte';
 import { domainInfos } from '../lib/domains';
 import { type Locale, TRANSLATED, UI } from '../lib/i18n';
-import { LEGAL_NOTICE, SITE_NAME, TILES_URL } from '../lib/site';
+import { href, LEGAL_NOTICE, SITE_NAME, stripBase, TILES_URL } from '../lib/site';
 
 interface Props {
   title: string;
@@ -23,28 +23,32 @@ const { title, description } = Astro.props;
 const fullTitle = title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
 const locale = (Astro.currentLocale ?? 'es') as Locale;
 const t = UI[locale];
-const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const path = stripBase(Astro.url.pathname).replace(/\/$/, '') || '/';
 const esPath = locale === 'en' ? path.replace(/^\/en/, '') || '/' : path;
 const enPath = esPath === '/' ? '/en/' : `/en${esPath}`;
 const translated = TRANSLATED.has(esPath);
 const otherLocale = locale === 'en' ? 'es' : 'en';
-const otherHref = locale === 'en' ? esPath : translated ? enPath : '/en/';
+const otherHref = href(locale === 'en' ? esPath : translated ? enPath : '/en/');
 const abs = (p: string) => new URL(p, Astro.site).href;
 // CIN-020: tarjeta propia de cada ficha; el resto usa la general (src/pages/og).
 const ogImage = abs(
-  /^\/(dominios|personajes|lugares)\/[^/]+$/.test(esPath) ? `/og${esPath}.png` : '/og/default.png',
+  href(
+    /^\/(dominios|personajes|lugares)\/[^/]+$/.test(esPath)
+      ? `/og${esPath}.png`
+      : '/og/default.png',
+  ),
 );
 const domains = await domainInfos();
 const characters = await getCollection('characters');
 const places = await getCollection('places');
 const searchItems = [
-  ...domains.map((d) => ({ label: d.name, href: `/dominios/${d.slug}`, kind: 'dominio' })),
+  ...domains.map((d) => ({ label: d.name, href: href(`/dominios/${d.slug}`), kind: 'dominio' })),
   ...characters.map((c) => ({
     label: c.data.name,
-    href: `/personajes/${c.id}`,
+    href: href(`/personajes/${c.id}`),
     kind: 'personaje',
   })),
-  ...places.map((p) => ({ label: p.data.name, href: `/lugares/${p.id}`, kind: 'lugar' })),
+  ...places.map((p) => ({ label: p.data.name, href: href(`/lugares/${p.id}`), kind: 'lugar' })),
 ];
 ---
 
@@ -55,13 +59,13 @@ const searchItems = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark light" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
     <link rel="canonical" href={abs(Astro.url.pathname)} />
     {translated && (
       <>
-        <link rel="alternate" hreflang="es" href={abs(esPath)} />
-        <link rel="alternate" hreflang="en" href={abs(enPath)} />
-        <link rel="alternate" hreflang="x-default" href={abs(esPath)} />
+        <link rel="alternate" hreflang="es" href={abs(href(esPath))} />
+        <link rel="alternate" hreflang="en" href={abs(href(enPath))} />
+        <link rel="alternate" hreflang="x-default" href={abs(href(esPath))} />
       </>
     )}
     <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
@@ -103,12 +107,12 @@ const searchItems = [
     </div>
 
     <header class="topbar">
-      <a class="brand" href="/">{SITE_NAME}</a>
+      <a class="brand" href={href('/')}>{SITE_NAME}</a>
       <Search client:idle items={searchItems} transition:persist="search" />
       <nav aria-label={t.nav}>
-        <a href="/dominios">{t.domains}</a>
-        <a href="/personajes">{t.characters}</a>
-        <a href="/acerca">{t.about}</a>
+        <a href={href('/dominios')}>{t.domains}</a>
+        <a href={href('/personajes')}>{t.characters}</a>
+        <a href={href('/acerca')}>{t.about}</a>
         <a href={otherHref} hreflang={otherLocale} lang={otherLocale}>{t.otherLang}</a>
         <Tour client:idle transition:persist="tour" />
         <Layers client:idle transition:persist="layers" />

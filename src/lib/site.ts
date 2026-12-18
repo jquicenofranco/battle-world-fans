@@ -12,6 +12,13 @@ export const TAKEDOWN_EMAIL = 'juan_camilo_quiceno@hotmail.com';
 /** Servidor de teselas: el contenedor `tiles` en desarrollo (ADR 0003). */
 export const TILES_URL: string = import.meta.env?.PUBLIC_TILES_URL ?? 'http://localhost:8090'; // env ausente fuera de Vite (Playwright)
 
+/** Ruta base: vacía en local, «/battle-world-fans» en GitHub Pages (BASE_PATH al compilar). */
+export const BASE: string = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
+/** Enlace interno con la ruta base delante. */
+export const href = (p: string) => BASE + p;
+/** Quita la ruta base de un pathname para comparar rutas. */
+export const stripBase = (p: string) => (p.startsWith(BASE) ? p.slice(BASE.length) : p) || '/';
+
 /** Fuente de los datos de dominios y personajes (los textos son propios, C-014; atribución C-048). */
 export const DATA_SOURCES = [
   {
