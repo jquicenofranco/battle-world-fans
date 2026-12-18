@@ -96,7 +96,8 @@ function onKey(e: KeyboardEvent) {
     onblur={() => setTimeout(() => (open = false), 150)}
   />
   {#if open && results.length}
-    <ul id="buscar-lista" role="listbox">
+    <!-- el foco se queda en el campo: un clic lento no cierra la lista antes de llegar -->
+    <ul id="buscar-lista" role="listbox" onmousedown={(e) => e.preventDefault()}>
       {#each results as r, i}
         <li id="res-{i}" role="option" aria-selected={i === active}>
           <a href={r.href} onclick={(e) => (e.preventDefault(), go(r))}>

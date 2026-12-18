@@ -15,8 +15,10 @@ test('demo: se lanza desde la ayuda, sigue al navegar y Escape lo cierra', async
   await dlg.getByRole('button', { name: /Ver el demo interactivo/ }).click();
   const demo = page.locator('.demo');
   await expect(demo).toContainText('paso 1 de 9');
-  for (let i = 0; i < 5; i++)
+  for (let i = 2; i <= 6; i++) {
     await demo.getByRole('button', { name: /Siguiente|Saltar paso/ }).click();
+    await expect(demo).toContainText(`paso ${i} de 9`);
+  }
   await expect(demo.getByRole('heading')).toHaveText('Busca un lugar');
   const box = page.getByRole('combobox', { name: /buscar/i });
   await expect(box).toHaveAttribute('data-demo-target', '');

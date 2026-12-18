@@ -133,11 +133,6 @@ onMount(() => {
       <h2 id="demo-t">{step.title}</h2>
       <p>{touch ? step.touch : step.mouse}</p>
     </div>
-    {#if $status === 'loading'}
-      <p class="note">Cargando el globo 3D…</p>
-    {:else if $status !== 'ready'}
-      <p class="note">El globo 3D no está activo en este equipo: no verás los vuelos, pero el buscador y las fichas funcionan igual.</p>
-    {/if}
     <p class="ok" role="status">{done}</p>
     <p class="nav">
       <button type="button" disabled={$demo === 0} onclick={() => go(-1)}>Anterior</button>
@@ -150,6 +145,12 @@ onMount(() => {
         {last ? 'Terminar' : done || !(step.cam || step.route || step.input) ? 'Siguiente' : 'Saltar paso'}
       </button>
     </p>
+    <!-- debajo de los botones: al cambiar el aviso, no se mueven bajo el cursor -->
+    {#if $status === 'loading'}
+      <p class="note">Cargando el globo 3D…</p>
+    {:else if $status !== 'ready'}
+      <p class="note">El globo 3D no está activo en este equipo: no verás los vuelos, pero el buscador y las fichas funcionan igual.</p>
+    {/if}
   </section>
 {/if}
 
