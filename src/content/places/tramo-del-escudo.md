@@ -6,6 +6,7 @@ lat: -45
 lon: 0
 model: tramoEscudo
 minAltitude: 0
+vista: '-45.5500,0.0000,30000,0,72'
 importance: 4
 ---
 

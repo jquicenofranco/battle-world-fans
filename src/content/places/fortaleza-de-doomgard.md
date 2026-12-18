@@ -6,6 +6,7 @@ lat: 15
 lon: -8
 model: fortalezaDoomgard
 minAltitude: 0
+vista: '14.5500,-8.0000,30000,0,72'
 importance: 3
 ---
 

@@ -6,6 +6,7 @@ lat: 8
 lon: 152
 model: islaWeirdworld
 minAltitude: 0
+vista: '7.6500,152.0000,24000,0,85'
 importance: 4
 ---
 

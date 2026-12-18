@@ -13,8 +13,8 @@ const { entry } = Astro.props;
 const { Content } = await render(entry);
 const domain = await getEntry(entry.data.domain);
 const { lat, lon } = entry.data;
-// vista inclinada desde el sur, a 30 km, para ver el hito de frente
-const fly = `${(lat - 0.45).toFixed(4)},${lon.toFixed(4)},30000,0,60`;
+// vista inclinada desde el sur, a 14 km: los hitos miden ~10–20 km y de más lejos no se distinguen
+const fly = entry.data.vista ?? `${(lat - 0.3).toFixed(4)},${lon.toFixed(4)},14000,0,75`;
 const description = (entry.body ?? '').trim().split('\n')[0]?.slice(0, 155) ?? entry.data.name;
 ---
 

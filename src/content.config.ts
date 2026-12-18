@@ -70,6 +70,11 @@ const places = defineCollection({
     lon: z.number().min(-180).max(180),
     model: z.string().optional(),
     minAltitude: z.number().default(0),
+    // «Volar aquí» propio (lat,lon,alt,rumbo,inclinación) para hitos que flotan o muy altos
+    vista: z
+      .string()
+      .regex(/^-?[\d.]+,-?[\d.]+,\d+,\d+,\d+$/)
+      .optional(),
     importance: z.number().int().min(1).max(5),
   }),
 });
