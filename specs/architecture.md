@@ -102,6 +102,9 @@ Stores (`src/stores/`), dirección del flujo:
 | `$layers` (Record<LayerId, boolean>)                         | UI                  | motor                       |
 | `$quality` (perfil + FPS medido)                             | motor               | UI de ajustes               |
 | `$engineStatus` ('loading'\|'ready'\|'unsupported'\|'error') | motor               | pantalla de carga, fallback |
+| `$demo` (paso \| null), `$globe` (motor iniciado)            | demo, GlobeApp      | demo, avistamientos         |
+
+Avistamientos (capa `avistamientos` de `$layers`): el cuándo y el quién viven en `src/lib/sightings.ts` (reloj puro); el motor solo coloca la silueta y el haz (`Globe.cityInView/sightSpawn/sightEnd/sightView`, `src/engine/layers/sightings.ts`). El minuto es parte del juego (WCAG 2.2.1, límite esencial): no hay pérdida ni castigo y se cierra o se apaga en «Capas».
 
 ## 4. Reglas de arquitectura
 

@@ -46,6 +46,7 @@ import { Labels } from './layers/labels';
 import { Landmarks } from './layers/landmarks';
 import { Life } from './layers/life';
 import { Ocean } from './layers/ocean';
+import { Sightings } from './layers/sightings';
 import { PMTerrainPlugin, pmImageryOverlay } from './pmtiles';
 
 // Safari < 16.4 no tiene OffscreenCanvas y 3d-tiles-renderer lo usa (solo 2D) para leer el relieve.
@@ -93,6 +94,9 @@ export interface GlobeOptions {
   onQuality?: (applied: Exclude<Quality, 'auto'>, fps: number) => void;
   onFlightEnd?: (v: CameraView) => void;
   onTime?: (hour: number) => void;
+  /** Marcador del avistamiento (su padre es la caja de la que no sale, definida en CSS). */
+  sightMark: HTMLElement;
+  onSightFound?: () => void;
 }
 
 const DEG = Math.PI / 180;
@@ -124,6 +128,7 @@ export class Globe {
   private effects!: Effects;
   private landmarks!: Landmarks;
   private cities!: Cities;
+  private sightings!: Sightings;
   private terrain: PMTerrainPlugin;
   /** Sube con cada tesela cargada: las ciudades se reasientan sobre el relieve nuevo. */
   private terrainVersion = 0;
@@ -251,6 +256,13 @@ export class Globe {
     };
     this.cities = new Cities(this.scene, (lat, lon) =>
       terrain.sampleCartographicElevation(lat, lon),
+    );
+    this.sightings = new Sightings(
+      this.scene,
+      this.cities,
+      opts.sightMark,
+      opts.reducedMotion,
+      () => opts.onSightFound?.(),
     );
     await pause();
     // ATM-030: bloom solo en lo muy brillante (emisivos) + SMAA, tone mapping al final de la cadena.
@@ -392,6 +404,23 @@ export class Globe {
     const up = new Vector3();
     c.getUpDirection(this.camera.position, up);
     c._setFrame(up);
+  }
+
+  /** Ciudad cuyos edificios se ven ahora lote a lote (null si ninguna o si hay un vuelo en curso). */
+  cityInView() {
+    const a = this.cities.at;
+    return !this.flight && a && a.nb >= 0 ? a.c.slug : null;
+  }
+  /** Avistamientos: coloca la silueta cerca de donde mira la cámara (dónde quedó, o null si no hay sitio). */
+  sightSpawn() {
+    return this.sightings.spawn(Math.random);
+  }
+  sightEnd(found = false) {
+    this.sightings.end(found, this.camera);
+  }
+  /** Vista para «Llévame cerca». */
+  sightView() {
+    return this.sightings.approach(this.getView().heading, this.camera);
   }
 
   /** Marca actividad del usuario (reinicia el temporizador del modo órbita). */
@@ -671,6 +700,7 @@ export class Globe {
     this.effects.update(t, v.alt, pxPerRad);
     this.landmarks.update(this.camera.position);
     this.cities.update(this.camera, this.terrainVersion);
+    this.sightings.update(this.camera, dt, this.opts.canvas);
     this.borders?.update(v.alt);
     // VID-008: con la cámara quieta basta con 30 FPS para la vida animada (ahorra batería y GPU).
     const now0 = performance.now();

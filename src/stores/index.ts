@@ -5,7 +5,7 @@ import type { CameraView } from '../engine/camera/math';
 import type { Globe } from '../engine/Globe';
 
 export type LayerId =
-  'fronteras' | 'etiquetas' | 'nubes' | 'vida' | 'escudo' | 'noche' | 'minimapa';
+  'fronteras' | 'etiquetas' | 'nubes' | 'vida' | 'escudo' | 'noche' | 'minimapa' | 'avistamientos';
 export type Quality = 'alto' | 'medio' | 'bajo' | 'minimo' | 'auto';
 export type EngineStatus = 'loading' | 'ready' | 'unsupported' | 'error';
 
@@ -20,6 +20,7 @@ export const $layers = map<Record<LayerId, boolean>>({
   escudo: true,
   noche: true,
   minimapa: true,
+  avistamientos: true,
 });
 export const $quality = atom<{ profile: Quality; applied: Exclude<Quality, 'auto'>; fps: number }>({
   profile: 'auto',

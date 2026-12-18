@@ -20,6 +20,7 @@ const NAMES: Record<LayerId, string> = {
   escudo: 'El Escudo',
   noche: 'Luces nocturnas',
   minimapa: 'Minimapa',
+  avistamientos: 'Avistamientos',
 };
 let open = $state(false);
 let spoilers = $state(

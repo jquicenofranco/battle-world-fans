@@ -44,6 +44,22 @@ const [brandMain, brandSub] = SITE_NAME.split(': ');
 const domains = await domainInfos();
 const characters = await getCollection('characters');
 const places = await getCollection('places');
+// Avistamientos: por cada ciudad en 3D, los personajes de su dominio y sus gobernantes sin ficha
+// (solo el nombre). El motor los busca por el slug del dominio.
+const bare = (n: string) => n.replace(/ \(.*\)$/, '');
+const cast = Object.fromEntries(
+  (await getCollection('domains'))
+    .filter((d) => places.some((p) => p.data.kind === 'ciudad' && p.data.domain.id === d.id))
+    .map((d) => {
+      const locals = characters
+        .filter((c) => c.data.domains.some((x) => x.id === d.id))
+        .map((c) => ({ name: c.data.name, slug: c.id }));
+      const rulers = d.data.rulers
+        .map((r) => ({ name: bare(r.name) }))
+        .filter((r) => !locals.some((l) => l.name === r.name));
+      return [d.id, [...locals, ...rulers]];
+    }),
+);
 const searchItems = [
   ...domains.map((d) => ({ label: d.name, href: href(`/dominios/${d.slug}`), kind: 'dominio' })),
   ...characters.map((c) => ({
@@ -139,6 +155,7 @@ const searchItems = [
         domains={domains}
         places={places.map((p) => ({ slug: p.id, name: p.data.name, domain: p.data.domain.id, lat: p.data.lat, lon: p.data.lon, kind: p.data.kind }))}
         tilesBaseUrl={TILES_URL}
+        cast={cast}
       />
     </div>
 

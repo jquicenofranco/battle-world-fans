@@ -6,10 +6,12 @@ import { onMount } from 'svelte';
 import tours from '../data/tours.json';
 import { type CameraView, formatHash, parseHash, viewForBBox } from '../engine/camera/math';
 import type { DomainInfo, Globe, PlaceInfo } from '../engine/Globe';
+import { type Cast, type Sight, SightClock } from '../lib/sightings';
 import { href, stripBase } from '../lib/site';
 import {
   $camera as camera,
   $caption as caption,
+  $demo as demo,
   $globe as globeRef,
   $hover as hover,
   $layers as layers,
@@ -20,15 +22,43 @@ import {
   $tour as tour,
 } from '../stores';
 import Minimap from './Minimap.svelte';
+import Sighting from './Sighting.svelte';
 
 let {
   domains,
   places = [],
   tilesBaseUrl,
-}: { domains: DomainInfo[]; places?: PlaceInfo[]; tilesBaseUrl: string } = $props();
+  cast = {},
+}: {
+  domains: DomainInfo[];
+  places?: PlaceInfo[];
+  tilesBaseUrl: string;
+  /** Avistamientos: personajes por ciudad (slug del dominio). */
+  cast?: Record<string, Cast[]>;
+} = $props();
 
 let canvas: HTMLCanvasElement;
 let labelsRoot: HTMLDivElement;
+let sightMark: HTMLDivElement;
+let sight = $state<Sight | null>(null);
+let clock: SightClock | undefined;
+let lastTick = 0;
+const reduced =
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Avistamientos: avanza el reloj (lo llama el motor ~10 veces por segundo; con la pestaña oculta, no). */
+function tickSights() {
+  if (!globe || !clock) return;
+  const now = performance.now();
+  const dt = Math.min((now - lastTick) / 1000, 0.25); // pestaña oculta o tirón: no cuenta
+  lastTick = now;
+  const blocked = intro || !!tour.get() || demo.get() !== null || !layers.get().avistamientos;
+  const city = globe.cityInView();
+  const ev = clock.tick(dt, city, blocked);
+  if (ev === 'spawn' && city) clock.start(city, globe.sightSpawn());
+  else if (ev) globe.sightEnd();
+  sight = clock.sight && { ...clock.sight }; // copia: Svelte ve cambiar `left`
+}
 let globe: Globe | null = null;
 let debug = $state<Record<string, unknown> | null>(null);
 let hoverName = $state<string | null>(null);
@@ -112,8 +142,9 @@ function skipIntro() {
 
 onMount(() => {
   let disposed = false;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const params = new URLSearchParams(location.search);
+  // ?avistar: el primero sale a los 2 s (pruebas)
+  clock = new SightClock(cast, Math.random, params.has('avistar') ? 2 : undefined);
   // leer el hash antes de arrancar: el bucle del motor lo reescribe en el primer frame
   const fromHash = parseHash(location.hash);
   const start = async () => {
@@ -123,6 +154,8 @@ onMount(() => {
       globe = await Globe.init({
         canvas,
         labelsRoot,
+        sightMark,
+        onSightFound: () => clock?.found(),
         tilesBaseUrl,
         domains,
         places,
@@ -132,6 +165,7 @@ onMount(() => {
         onCamera: (v) => {
           camera.set(v);
           history.replaceState(history.state, '', formatHash(v));
+          tickSights();
         },
         onFlightEnd: (v) => history.replaceState(history.state, '', formatHash(v)),
         onHover: (s) => {
@@ -230,6 +264,19 @@ onMount(() => {
 {/if}
 <canvas bind:this={canvas} class="globe-canvas" class:ready={$status === 'ready'} aria-label="Globo 3D de Battleworld. Arrastra para girar, rueda para acercar; flechas, + y − con el teclado."></canvas>
 <div bind:this={labelsRoot} class="globe-labels" aria-hidden="true"></div>
+<div class="sight-box" aria-hidden="true"><div bind:this={sightMark} class="sight-mark" hidden><span></span><i></i></div></div>
+{#if $status === 'ready'}
+  <Sighting
+    {sight}
+    city={domains.find((d) => d.slug === sight?.city)?.name ?? ''}
+    {reduced}
+    onGo={() => globe?.flyTo(globe.sightView())}
+    onClose={() => {
+      if (clock?.dismiss()) globe?.sightEnd();
+      sight = null;
+    }}
+  />
+{/if}
 
 {#if $layers.minimapa && $status === 'ready'}
   <Minimap url={`${tilesBaseUrl}/world/domains.geojson`} {colors} onGo={(lat, lon) => globe?.flyTo({ ...(globe.getView()), lat, lon })} />
@@ -389,8 +436,45 @@ onMount(() => {
     top: 4.5rem;
     font-weight: 600;
   }
+  /* Zona libre del globo: el marcador del avistamiento no sale de aquí (ni bajo la cabecera ni bajo el panel). */
+  .sight-box {
+    position: absolute;
+    inset: 5rem 1.5rem 4.5rem calc(min(42rem, 100% - 2rem) + 3rem);
+    pointer-events: none;
+  }
+  .sight-mark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    font: 600 0.72rem/1 var(--font);
+    will-change: transform;
+  }
+  .sight-mark[hidden] {
+    display: none;
+  }
+  .sight-mark i {
+    border: 7px solid transparent;
+    border-left-color: var(--focus);
+    rotate: var(--a);
+    transform-origin: 25% 50%;
+  }
+  .sight-mark span {
+    color: #000;
+    background: var(--focus);
+    border-radius: 999px;
+    padding: 0.15rem 0.4rem;
+  }
   /* Móvil: el panel ocupa la parte baja; los avisos van al hueco del globo. */
   @media (max-width: 640px), (max-width: 1023px) and (orientation: portrait) {
+    .sight-box {
+      inset: 11.5rem 1rem calc(38dvh + 4.5rem) 1rem;
+    }
+    :global(.panel-off) .sight-box {
+      bottom: 7.5rem;
+    }
     .globe-msg,
     .globe-caption {
       bottom: auto;

@@ -86,6 +86,7 @@ onMount(() => {
     <li><strong>Recorridos</strong>: viajes guiados que vuelan solos de un dominio a otro.</li>
     <li><strong>Capas</strong>: fronteras, nombres, nubes, luces, hora del día, spoilers y calidad gráfica.</li>
     <li><strong>Minimapa</strong> (abajo a la derecha): clic en cualquier punto para volar allí.</li>
+    <li><strong>Avistamientos</strong>: de vez en cuando se ve a alguien en una ciudad; tienes un minuto para seguir el haz de luz hasta él. Se apagan en «Capas».</li>
     <li>Acércate a menos de 400 km para ver los <strong>lugares destacados</strong> y sus edificios en 3D.</li>
   </ul>
 
