@@ -455,7 +455,7 @@ export class Globe {
   }
   /** Vista para «Llévame cerca». */
   sightView() {
-    return this.sightings.approach(this.getView().heading, this.camera);
+    return this.sightings.approach(this.getView().heading);
   }
 
   /** Marca actividad del usuario (reinicia el temporizador del modo órbita). */

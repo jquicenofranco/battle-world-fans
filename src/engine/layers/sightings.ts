@@ -195,9 +195,10 @@ export class Sightings {
     this.c = a.c;
     this.t = -1;
     this.km = '';
-    this.size = ((Math.min(a.c.bu, a.c.bv) / a.c.lots) * M) / 2;
+    const lotM = (Math.min(a.c.bu, a.c.bv) / a.c.lots) * M;
+    this.size = lotM * 0.1; // a escala de los edificios: la casa más baja mide ~4 veces más
     this.near = findRadius(a.c, spot.h);
-    this.beam.scale.y = this.size * 2 * a.c.tall * 5 + 400; // más alto que cualquier torre
+    this.beam.scale.y = lotM * a.c.tall * 5 + 400; // más alto que cualquier torre
     this.sprite.material.depthTest = true;
     this.sprite.material.rotation = 0;
     this.settle();
@@ -234,11 +235,11 @@ export class Sightings {
     this.mark.hidden = true;
   }
 
-  /** Vista para «Llévame cerca»: primero a 1,5 veces la distancia de hallazgo (acerca sin resolver);
-   *  si ya se está por ahí, entra: quien no puede volar entre torres (teclado) también lo encuentra. */
-  approach(heading: number, camera: PerspectiveCamera) {
+  /** Vista para «Llévame cerca»: a 2,5 veces la distancia de hallazgo, siempre. Acerca a la zona;
+   *  el último tramo (y encontrarlo entre las torres) queda para quien juega. */
+  approach(heading: number) {
     const u = this.up;
-    const k = camera.position.distanceTo(this.pos) > this.near * 1.6 ? 1.5 : 0.8;
+    const k = 2.5;
     return approachView(
       Math.asin(u.z) / DEG,
       Math.atan2(u.y, u.x) / DEG,
@@ -252,7 +253,7 @@ export class Sightings {
     if (!this.spot) return;
     if (this.builds !== this.cities.builds && this.t < 0) this.settle();
     const dist = camera.position.distanceTo(this.pos);
-    const size = Math.max(this.size, dist * 0.07); // nunca menos de ~7 % del alto de pantalla
+    const size = Math.max(this.size, dist * 0.008); // de lejos, una mota (~1 % del alto de pantalla)
     const sp = this.sprite;
     sp.position.copy(this.pos);
     let o = 1;
