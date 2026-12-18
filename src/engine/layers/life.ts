@@ -201,7 +201,7 @@ export class Life {
         varying vec3 vC; varying float vA;
         void main(){
           vec3 n = normalize(position);
-          vA = mix(0.12, 1.0, smoothstep(0.1, -0.25, dot(n, normalize(sunDir))) * night);
+          vA = mix(0.0, 1.0, smoothstep(0.1, -0.25, dot(n, normalize(sunDir))) * night);
           vC = color;
           vec4 mv = modelViewMatrix*vec4(position,1.);
           gl_Position = projectionMatrix*mv;

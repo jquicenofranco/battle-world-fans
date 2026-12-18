@@ -1,7 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Capas y calidad del globo (F04, ATM-031). -->
 <script lang="ts">
-import { type LayerId, $layers as layers, type Quality, $quality as quality } from '../stores';
+import {
+  type LayerId,
+  $layers as layers,
+  type Quality,
+  $quality as quality,
+  $time as time,
+} from '../stores';
+
+const hhmm = (h: number) =>
+  `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
 const NAMES: Record<LayerId, string> = {
   fronteras: 'Fronteras',
@@ -42,6 +51,29 @@ function setSpoilers(v: boolean) {
         <input type="checkbox" checked={spoilers} onchange={(e) => setSpoilers(e.currentTarget.checked)} />
         Mostrar spoilers
       </label>
+      <div class="time" role="group" aria-label="Hora del día">
+        <span>Hora (meridiano 0): {hhmm($time.hour)}</span>
+        <input
+          type="range"
+          min="0"
+          max="23.99"
+          step="0.25"
+          aria-label="Hora del día"
+          value={$time.hour}
+          oninput={(e) => time.set({ ...time.get(), hour: Number(e.currentTarget.value) })}
+        />
+        <label class="q">
+          Ciclo
+          <select
+            value={String($time.speed)}
+            onchange={(e) => time.set({ ...time.get(), speed: Number(e.currentTarget.value) })}
+          >
+            <option value="0">En pausa</option>
+            <option value="1">Normal (10 min por día)</option>
+            <option value="10">Rápido (1 min por día)</option>
+          </select>
+        </label>
+      </div>
       <label class="q">
         Calidad
         <select
@@ -94,6 +126,11 @@ function setSpoilers(v: boolean) {
     display: flex;
     gap: 0.5rem;
     align-items: center;
+  }
+  .time {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.4rem;
   }
   .q {
     margin-top: 0.4rem;

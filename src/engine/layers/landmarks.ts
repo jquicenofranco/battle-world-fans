@@ -2,11 +2,14 @@
 // F06: los 7 hitos 3D (MUN-030), modelados por código con primitivas (diseño original).
 // shortcut: geometría procedural sin LOD/impostor ni glTF; pasar a modelos Blender/Higgsfield cuando se aprueben (MUN-030b).
 import {
+  AmbientLight,
+  Box3,
   BoxGeometry,
   CircleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
+  DirectionalLight,
   DoubleSide,
   Group,
   type Group as GroupT,
@@ -18,12 +21,18 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
+  OrthographicCamera,
   Quaternion,
   Raycaster,
   type Scene,
+  Scene as SceneC,
+  Sprite,
+  SpriteMaterial,
   TorusGeometry,
   Vector2,
   Vector3,
+  type WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import { R } from '../camera/math';
 import type { DomainInfo } from '../Globe';
@@ -310,6 +319,10 @@ interface Landmark {
   float: number;
   ground: number;
   nextGround: number;
+  /** Impostor (MUN-031): sprite con una foto del modelo, creado la primera vez que hace falta. */
+  sprite?: Sprite;
+  /** Sin impostor: el tramo del Escudo es demasiado largo para una foto. */
+  noImpostor?: boolean;
 }
 
 export class Landmarks {
@@ -323,6 +336,7 @@ export class Landmarks {
     scene: Scene,
     domains: DomainInfo[],
     private terrain: Object3D,
+    private renderer: WebGLRenderer,
   ) {
     const bySlug = new Map(domains.map((d) => [d.slug, d]));
     const add = (slug: string, obj: Object3D, float = 0, dLat = 0, dLon = 0) => {
@@ -334,6 +348,14 @@ export class Landmarks {
       obj.name = `hito-${slug}`;
       obj.visible = false;
       scene.add(obj);
+      // LOD medio: las piezas pequeñas (< 1,5 km) se ocultan a media distancia
+      obj.traverse((m) => {
+        if (!(m as Mesh).isMesh) return;
+        const g = (m as Mesh).geometry;
+        g.computeBoundingSphere();
+        const sc = Math.max(m.scale.x, m.scale.y, m.scale.z);
+        if ((g.boundingSphere?.radius ?? 0) * sc < 1.5 * KM) m.userData.detail = true;
+      });
       this.items.push({ slug, obj, up, float, ground: 0, nextGround: 0 });
     };
     add('doomstadt', castilloYArbol());
@@ -349,7 +371,15 @@ export class Landmarks {
     wall.visible = false;
     wall.position.copy(up0).multiplyScalar(R);
     scene.add(wall);
-    this.items.push({ slug: 'el-escudo', obj: wall, up: up0, float: 0, ground: 0, nextGround: 0 });
+    this.items.push({
+      slug: 'el-escudo',
+      obj: wall,
+      up: up0,
+      float: 0,
+      ground: 0,
+      nextGround: 0,
+      noImpostor: true,
+    });
 
     // VID-027: sombra de la isla de Weirdworld sobre el mar
     this.shadow = new Mesh(
@@ -374,17 +404,27 @@ export class Landmarks {
     this.visible = v;
   }
 
-  /** Muestra los hitos cercanos y los asienta sobre el relieve cargado (raycast ocasional). */
+  /**
+   * MUN-031: tres niveles por distancia. Cerca, el modelo completo; a media distancia, sin las
+   * piezas pequeñas; lejos, el impostor. Asienta los modelos sobre el relieve (raycast ocasional).
+   */
   update(camPos: Vector3) {
     this.frame++;
-    const camR = camPos.length();
+    const camAlt = camPos.length() - R;
     for (const it of this.items) {
-      const p = it.up.clone().multiplyScalar(R);
-      const dist = camPos.distanceTo(p);
-      const show = this.visible && dist < 1_800 * KM && camR - R < 1_500 * KM;
-      it.obj.visible = show;
-      if (it.slug === 'weirdworld') this.shadow.visible = show;
-      if (!show || this.frame < it.nextGround) continue;
+      const dist = camPos.distanceTo(it.up.clone().multiplyScalar(R));
+      const on = this.visible && camAlt < 3_000 * KM;
+      const level = !on ? 3 : dist < 250 * KM ? 0 : dist < 900 * KM ? 1 : dist < 2_500 * KM ? 2 : 3;
+      const model = level <= 1 || (level === 2 && !!it.noImpostor && dist < 1_800 * KM);
+      it.obj.visible = model;
+      if (model)
+        it.obj.traverse((m) => {
+          if (m.userData.detail) m.visible = level === 0;
+        });
+      if (level === 2 && !it.noImpostor && !it.sprite) it.sprite = this.impostor(it);
+      if (it.sprite) it.sprite.visible = level === 2;
+      if (it.slug === 'weirdworld') this.shadow.visible = level <= 1;
+      if (level > 1 || this.frame < it.nextGround) continue;
       // reintenta cada ~1 s: el relieve se refina al acercarse
       it.nextGround = this.frame + 60;
       this.ray.set(it.up.clone().multiplyScalar(R + 60 * KM), it.up.clone().negate());
@@ -396,5 +436,53 @@ export class Landmarks {
       it.obj.position.copy(it.up).multiplyScalar(R + g + it.float);
       if (it.slug === 'weirdworld') this.shadow.position.copy(it.up).multiplyScalar(R + g + 150);
     }
+  }
+
+  /** Foto del modelo con cámara ortográfica (una vez por hito) para usarla de lejos. */
+  private impostor(it: Landmark) {
+    const { obj } = it;
+    const parent = obj.parent;
+    const pos = obj.position.clone();
+    const quat = obj.quaternion.clone();
+    obj.position.set(0, 0, 0);
+    obj.quaternion.identity();
+    obj.visible = true;
+    obj.traverse((m) => {
+      if (m.userData.detail) m.visible = true;
+    });
+    obj.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(obj);
+    const size = box.getSize(new Vector3());
+    const c = box.getCenter(new Vector3());
+    const w = Math.max(size.x, size.z) * 1.1;
+    const h = size.y * 1.1 + w * 0.3;
+    const cam = new OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, w * 10);
+    cam.position.set(c.x, c.y + w * 0.35, c.z + w * 2);
+    cam.lookAt(c);
+    const tmp = new SceneC();
+    const light = new DirectionalLight(0xfff4e0, 3);
+    light.position.set(1, 1.2, 1.5);
+    tmp.add(obj, light, new AmbientLight(0x8090b0, 0.8));
+    const rt = new WebGLRenderTarget(256, Math.round((256 * h) / w));
+    const r = this.renderer;
+    const prevTarget = r.getRenderTarget();
+    const prevAlpha = r.getClearAlpha();
+    r.setRenderTarget(rt);
+    r.setClearAlpha(0);
+    r.clear();
+    r.render(tmp, cam);
+    r.setRenderTarget(prevTarget);
+    r.setClearAlpha(prevAlpha);
+    parent?.add(obj);
+    obj.position.copy(pos);
+    obj.quaternion.copy(quat);
+    const sprite = new Sprite(
+      new SpriteMaterial({ map: rt.texture, transparent: true, depthWrite: false }),
+    );
+    sprite.scale.set(w, h, 1);
+    sprite.position.copy(it.up).multiplyScalar(R + it.ground + it.float + c.y);
+    sprite.name = `impostor-${it.slug}`;
+    parent?.add(sprite);
+    return sprite;
   }
 }

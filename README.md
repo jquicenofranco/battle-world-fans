@@ -16,7 +16,7 @@ Las especificaciones están en [`specs/`](specs/README.md) y las decisiones téc
 
 ```sh
 pnpm install            # dependencias y hook de pre-push
-pnpm world:placeholder  # genera el mundo en tiles/world (Docker, ~20 min y ~7 GB de RAM, solo la primera vez)
+pnpm world:placeholder  # genera el mundo en tiles/world (Docker, ~25 min y ~7 GB de RAM, solo la primera vez)
 pnpm tiles:up           # servidor de teselas en http://localhost:8090 (Caddy, Docker)
 pnpm dev                # sitio en http://localhost:4321
 ```
@@ -55,7 +55,7 @@ node tests/perf/globo.mjs    # abre Chrome con ventana, hace 10 vuelos y mide lo
 
 ## Pipeline del mundo
 
-Corre en el contenedor `pipeline` (GDAL 3.13.3 fijado por digest + NumPy + pmtiles). `pipeline/world/placeholder.py` lee `src/data/layout.json` y genera, con semilla fija y a 16 384 × 8 192 px, el relieve (Terrarium, z0–6), la imagen (WebP, z0–7) y las fronteras de los dominios (GeoJSON). `pipeline/world/detail.py` añade la zona de alto detalle de Doomstadt (WebP, z8–14; z14 ≈ 10 m/px solo en el núcleo).
+Corre en el contenedor `pipeline` (GDAL 3.13.3 fijado por digest + NumPy + pmtiles). `pipeline/world/placeholder.py` lee `src/data/layout.json` y genera, con semilla fija y a 16 384 × 8 192 px, el relieve (Terrarium, z0–6), la imagen (WebP, z0–7) y las fronteras de los dominios (GeoJSON). `pipeline/world/detail.py` añade las zonas de alto detalle: Doomstadt (WebP, z8–14; z14 ≈ 10 m/px solo en el núcleo) y 10 ciudades más hasta z12 (≈ 38 m/px), todo en `imagery-detail.pmtiles` (~200 MB, ~12 min con `pnpm world:detail`).
 
 ## Licencia
 

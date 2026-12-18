@@ -16,13 +16,20 @@ import {
 import {
   ACESFilmicToneMapping,
   AmbientLight,
+  DataTexture,
   DirectionalLight,
+  Group,
   HalfFloatType,
+  InstancedMesh,
   Matrix4,
+  Mesh,
   NoToneMapping,
+  type Object3D,
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Sprite,
+  SpriteMaterial,
   Timer,
   Vector2,
   Vector3,
@@ -33,9 +40,11 @@ import { type CameraView, clamp, MAX_ALT, MIN_ALT, planFlight, R } from './camer
 import { Atmosphere } from './layers/atmosphere';
 import { Borders, type DomainFeature, findDomain } from './layers/borders';
 import { Effects } from './layers/effects';
+import { addGroundDetail } from './layers/groundDetail';
 import { Labels } from './layers/labels';
 import { Landmarks } from './layers/landmarks';
 import { Life } from './layers/life';
+import { Ocean } from './layers/ocean';
 import { PMTerrainPlugin, pmImageryOverlay } from './pmtiles';
 
 export type { CameraView };
@@ -65,6 +74,7 @@ export interface GlobeOptions {
   onPick?: (slug: string | null) => void;
   onQuality?: (applied: Exclude<Quality, 'auto'>, fps: number) => void;
   onFlightEnd?: (v: CameraView) => void;
+  onTime?: (hour: number) => void;
 }
 
 const DEG = Math.PI / 180;
@@ -92,6 +102,7 @@ export class Globe {
   private borders: Borders | null = null;
   private labels!: Labels;
   private life!: Life;
+  private ocean!: Ocean;
   private effects!: Effects;
   private landmarks!: Landmarks;
   private composer!: EffectComposer;
@@ -104,10 +115,16 @@ export class Globe {
   private lastEmit = 0;
   private quality: Exclude<Quality, 'auto'> = 'alto';
   private fpsSamples: number[] = [];
+  private goodWindows = 0;
+  /** Techo del perfil automático: el elegido al arrancar según el equipo. */
+  private topQuality: Exclude<Quality, 'auto'> = 'alto';
   private autoQuality: boolean;
   private tmpM = new Matrix4();
   private onResize = () => this.resize();
   private idleSince = performance.now();
+  /** Hora en el meridiano 0; el sol da la vuelta en 10 min a velocidad 1 (ATM-012). */
+  private hour = 10.7;
+  private daySpeed = 1;
   private touch = () => {
     this.idleSince = performance.now();
   };
@@ -151,6 +168,10 @@ export class Globe {
     this.tiles.processNodeQueue.maxJobs = 8;
     this.tiles.lruCache.maxBytesSize = 0.25 * 2 ** 30;
     this.scene.add(this.tiles.group);
+    // MUN-011: detalle de suelo procedural al acercarse
+    this.tiles.addEventListener('load-model', (e) =>
+      addGroundDetail((e as unknown as { scene: Object3D }).scene),
+    );
     this.tiles.setCamera(this.camera);
 
     // Solo el relieve: si los controles ven toda la escena, lanzan rayos contra fronteras y partículas cada frame.
@@ -168,7 +189,8 @@ export class Globe {
     for (const ev of ['pointerdown', 'wheel', 'keydown'] as const)
       canvas.addEventListener(ev, this.touch);
 
-    this.sun.position.set(1, 0.35, 0.6).multiplyScalar(R * 10);
+    this.daySpeed = opts.reducedMotion ? 0 : 1;
+    this.placeSun();
     this.scene.add(this.sun, new AmbientLight(0x8090b0, 0.35));
   }
 
@@ -179,12 +201,14 @@ export class Globe {
     const pause = () => new Promise<void>((r) => setTimeout(r, 0));
     this.atmosphere = new Atmosphere(this.scene, this.sun);
     await pause();
+    this.ocean = new Ocean(this.scene, this.sun);
+    await pause();
     this.labels = new Labels(opts.labelsRoot, opts.domains, (slug) => opts.onPick?.(slug));
     this.life = new Life(this.scene, opts.domains, this.sun);
     await pause();
     this.effects = new Effects(this.scene, opts.domains, this.sun);
     await pause();
-    this.landmarks = new Landmarks(this.scene, opts.domains, this.tiles.group);
+    this.landmarks = new Landmarks(this.scene, opts.domains, this.tiles.group, this.renderer);
     await pause();
     // ATM-030: bloom solo en lo muy brillante (emisivos) + SMAA, tone mapping al final de la cadena.
     this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType });
@@ -229,13 +253,34 @@ export class Globe {
     await g.build();
     if (g.disposed) return g;
     const q = opts.quality ?? 'auto';
-    g.applyQuality(q !== 'auto' ? q : software ? 'minimo' : coarse ? 'medio' : 'alto');
+    g.topQuality = q !== 'auto' ? q : software ? 'minimo' : coarse ? 'medio' : 'alto';
+    g.applyQuality(g.topQuality);
     g.jumpTo({ lat: 8, lon: 0, alt: 1.5e7, heading: 0, pitch: 0 });
     // Compila los shaders en paralelo (KHR_parallel_shader_compile) en vez de en el primer frame.
     await g.renderer.compileAsync(g.scene, g.camera);
+    // Lo oculto (hitos, impostores) se compila después, sin bloquear el arranque.
+    setTimeout(() => g.precompileHidden(), 2500);
     // primer frame en su propia tarea
     if (!g.disposed) g.frame = requestAnimationFrame(g.loop);
     return g;
+  }
+
+  /** Compila los shaders de lo que aún no se ve (hitos, cúpula, impostores) en una escena aparte. */
+  private async precompileHidden() {
+    if (this.disposed) return;
+    const tmp = new Group();
+    const seen = new Set<unknown>();
+    this.scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh || seen.has(m.material)) return;
+      seen.add(m.material);
+      const copy = (o as InstancedMesh).isInstancedMesh
+        ? new InstancedMesh(m.geometry, m.material, 1)
+        : new Mesh(m.geometry, m.material);
+      tmp.add(copy);
+    });
+    tmp.add(new Sprite(new SpriteMaterial({ map: new DataTexture(new Uint8Array(4), 1, 1) })));
+    await this.renderer.compileAsync(tmp, this.camera, this.scene);
   }
 
   private async loadBorders(url: string) {
@@ -365,6 +410,21 @@ export class Globe {
     this.tiles.setCamera(ghost);
     this.tiles.setResolutionFromRenderer(ghost, this.renderer);
     setTimeout(() => this.tiles.deleteCamera(ghost), 4000);
+  }
+
+  /** ATM-012: fija la hora (0–24) y la velocidad del ciclo (0 = pausa). */
+  setTime(hour: number, speed: number) {
+    this.hour = ((hour % 24) + 24) % 24;
+    this.daySpeed = speed;
+    this.placeSun();
+  }
+
+  private placeSun() {
+    const lon = (12 - this.hour) * 15 * DEG;
+    const dec = 23.4 * DEG; // inclinación fija: verano en el norte
+    this.sun.position
+      .set(Math.cos(dec) * Math.cos(lon), Math.cos(dec) * Math.sin(lon), Math.sin(dec))
+      .multiplyScalar(R * 10);
   }
 
   // ——— contenido ———
@@ -515,7 +575,12 @@ export class Globe {
       this.setView(v);
     }
     const t = this.clock.getElapsed();
+    if (this.daySpeed) {
+      this.hour = (this.hour + (dt * this.daySpeed * 24) / 600) % 24;
+      this.placeSun();
+    }
     this.atmosphere.update(this.camera, v.alt, t);
+    this.ocean.update(this.camera, t);
     this.life.update(t, v.alt, this.camera);
     const pxPerRad = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * DEG) / 2));
     this.effects.update(t, v.alt, pxPerRad);
@@ -531,19 +596,31 @@ export class Globe {
     if (now - this.lastEmit > 100) {
       this.lastEmit = now;
       this.opts.onCamera?.(v);
+      if (this.daySpeed) this.opts.onTime?.(this.hour);
     }
   };
 
-  /** Perfil automático (ATM-031): baja de calidad si la media cae bajo 45 FPS. */
+  /** Perfil automático (ATM-031/042): baja bajo 45 FPS y vuelve a subir si sobra margen. */
   private trackFps(dt: number) {
-    if (dt <= 0) return;
+    // Pestaña oculta o pausas largas (cambio de pestaña, depurador): no cuentan como lentitud.
+    if (dt <= 0 || dt >= 0.1 || document.hidden) return;
     this.fpsSamples.push(1 / dt);
     if (this.fpsSamples.length < 120) return;
     const fps = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
     this.fpsSamples = [];
     const down = { alto: 'medio', medio: 'bajo', bajo: 'minimo', minimo: 'minimo' } as const;
-    if (this.autoQuality && fps < 45 && this.quality !== 'minimo')
+    const up = { minimo: 'bajo', bajo: 'medio', medio: 'alto', alto: 'alto' } as const;
+    const rank = { minimo: 0, bajo: 1, medio: 2, alto: 3 } as const;
+    if (this.autoQuality && fps < 45 && this.quality !== 'minimo') {
       this.applyQuality(down[this.quality]);
+      this.goodWindows = 0;
+    } else if (this.autoQuality && fps > 57 && rank[this.quality] < rank[this.topQuality]) {
+      // ATM-042: sube con histéresis (3 ventanas seguidas holgadas, ~6 s)
+      if (++this.goodWindows >= 3) {
+        this.applyQuality(up[this.quality]);
+        this.goodWindows = 0;
+      }
+    } else this.goodWindows = 0;
     this.opts.onQuality?.(this.quality, Math.round(fps));
   }
 

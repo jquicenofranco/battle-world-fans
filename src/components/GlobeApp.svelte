@@ -14,6 +14,7 @@ import {
   $quality as quality,
   $selection as selection,
   $engineStatus as status,
+  $time as time,
   $tour as tour,
 } from '../stores';
 import Minimap from './Minimap.svelte';
@@ -131,7 +132,10 @@ onMount(() => {
           if (s && s !== slugFromPath(location.pathname)) navigate(`/dominios/${s}`);
         },
         onQuality: (applied, fps) => quality.set({ ...quality.get(), applied, fps }),
+        onTime: (hour) => time.set({ ...time.get(), hour }),
       });
+      // con movimiento reducido el sol no se mueve (ATM-012)
+      if (reduced) time.set({ ...time.get(), speed: 0 });
       (window as unknown as { __globe: Globe }).__globe = globe;
       globe.jumpTo(fromHash ?? DEFAULT);
       for (const [k, v] of Object.entries(layers.get())) globe.setLayer(k as never, v);
@@ -166,6 +170,7 @@ onMount(() => {
     for (const [k, v] of Object.entries(all)) globe?.setLayer(k as never, v);
   });
   const unsubQ = quality.listen((q) => globe?.setQuality(q.profile));
+  const unsubTime = time.listen((t) => globe?.setTime(t.hour, t.speed));
   const unsubT = tour.listen((id) => id && runTour(id));
   const onKeySkip = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
@@ -180,6 +185,7 @@ onMount(() => {
     unsubLayers();
     unsubQ();
     unsubT();
+    unsubTime();
     removeEventListener('keydown', onKeySkip);
     globe?.dispose();
   };

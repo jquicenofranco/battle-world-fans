@@ -29,3 +29,5 @@ export const $engineStatus = atom<EngineStatus>('loading');
 export const $spoilers = atom<boolean>(false);
 export const $tour = atom<string | null>(null);
 export const $caption = atom<string | null>(null);
+/** ATM-012: hora en el meridiano 0 (0–24) y velocidad del ciclo (0 = en pausa, 1 = 10 min por día). */
+export const $time = atom<{ hour: number; speed: number }>({ hour: 10.7, speed: 1 });

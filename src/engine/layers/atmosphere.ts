@@ -209,6 +209,9 @@ export class Atmosphere {
     this.knowhere.position.set(Math.cos(a) * R * 4.2, Math.sin(a) * R * 4.2, R * 1.1);
     this.knowhere.rotation.set(t * 0.02, t * 0.013, 0);
     this.stars.position.copy(camera.position);
-    void this.sun;
+    // el sol se mueve con el ciclo de día y noche (ATM-012)
+    const dir = (this.haloMat.uniforms.sunDir as { value: Vector3 }).value;
+    dir.copy(this.sun.position).normalize();
+    this.sunSprite.position.copy(dir).multiplyScalar(3e8);
   }
 }

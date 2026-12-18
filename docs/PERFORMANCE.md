@@ -79,3 +79,10 @@ Tiempo de GPU por frame (mediana de 60 frames, `EXT_disjoint_timer_query_webgl2`
 
 - Partículas por requisito: VID-004 4 200, VID-005 ~4 750, VID-020 1 500, VID-021 1 900, VID-022 450, VID-023 1 400, VID-024 2 400, VID-025 220, VID-026 600, VID-028 800, VID-029 1 000, VID-030 300, VID-031 1 500. Medio usa el 60 %, Bajo el 30 % y Mínimo el 15 %; Bajo y Mínimo sin postprocesado.
 - Las partículas grandes (niebla, gamma) se limitaron a 48 px en pantalla: a 96 px su relleno costaba ~60 ms por frame.
+
+## Tras océano, ciclo día/noche, detalle de suelo, LOD de hitos y 10 ciudades (2026-12-18)
+
+- Fallo corregido: el perfil automático bajaba a «mínima» con la pestaña en segundo plano (el navegador frena los frames). Ahora ignora frames con la pestaña oculta o pausas ≥ 100 ms y vuelve a subir con histéresis (3 ventanas seguidas > 57 FPS, ATM-042).
+- Los shaders de lo que aún no se ve (hitos, cúpula, impostores) se compilan 2,5 s después del arranque en una escena aparte; antes se compilaban a mitad de un vuelo (31 frames > 50 ms).
+- 10 vuelos: **1 frame > 50 ms** en total, 60 FPS de media en todos.
+- Lighthouse (rendimiento; accesibilidad, buenas prácticas y SEO siguen en 100): escritorio 87 en `/`, `/dominios/`, `/dominios/doomstadt/` y `/acerca/` (TBT ~300 ms: evaluar el módulo 3D ~210 ms y el primer frame ~150 ms); móvil simulado 71–72.

@@ -287,7 +287,7 @@ const FX: Fx[] = [
     glow: false,
     color: '#e8ecf2',
     size: [30 * KM, 60 * KM],
-    base: 3 * KM,
+    base: 12 * KM,
     amp: 15 * KM,
     speed: 0.05,
     spread: 2.5,
