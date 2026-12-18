@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test';
 import { hydrated } from './util';
 
 test('demo: se lanza desde la ayuda, sigue al navegar y Escape lo cierra', async ({ page }) => {
-  await page.goto('/acerca');
+  test.slow(); // en Firefox sin GPU el globo se dibuja por software mientras el demo lo hace volar
+  await page.goto('/acerca?calidad=minimo');
   await hydrated(page);
   const dlg = page.getByRole('dialog', { name: 'Cómo moverse por Battleworld' });
   await expect(async () => {
