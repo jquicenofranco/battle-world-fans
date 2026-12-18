@@ -6,6 +6,7 @@ import { onMount } from 'svelte';
 import tours from '../data/tours.json';
 import { type CameraView, formatHash, parseHash, viewForBBox } from '../engine/camera/math';
 import type { DomainInfo, Globe, PlaceInfo } from '../engine/Globe';
+import { measurePeriod } from '../engine/quality';
 import { type Cast, type Sight, SightClock } from '../lib/sightings';
 import { href, stripBase } from '../lib/site';
 import {
@@ -149,9 +150,10 @@ onMount(() => {
   clock = new SightClock(cast, Math.random, params.has('avistar') ? 2 : undefined);
   // leer el hash antes de arrancar: el bucle del motor lo reescribe en el primer frame
   const fromHash = parseHash(location.hash);
+  const period = measurePeriod(); // ahora, con la página quieta: el motor aún no dibuja
   const start = async () => {
     try {
-      const { Globe } = await import('../engine/Globe');
+      const [{ Globe }, framePeriod] = await Promise.all([import('../engine/Globe'), period]);
       if (disposed) return;
       globe = await Globe.init({
         canvas,
@@ -162,6 +164,7 @@ onMount(() => {
         domains,
         places,
         reducedMotion: reduced,
+        framePeriod,
         allowSoftware: localStorage.getItem('bw-3d') === '1' || params.get('3d') === 'forzar',
         quality:
           (['alto', 'medio', 'bajo', 'minimo'] as const).find((q) => q === params.get('calidad')) ??

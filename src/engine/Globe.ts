@@ -48,6 +48,7 @@ import { Life } from './layers/life';
 import { Ocean } from './layers/ocean';
 import { Sightings } from './layers/sightings';
 import { PMTerrainPlugin, pmImageryOverlay } from './pmtiles';
+import { FrameGovernor } from './quality';
 
 // Safari < 16.4 no tiene OffscreenCanvas y 3d-tiles-renderer lo usa (solo 2D) para leer el relieve.
 if (typeof OffscreenCanvas === 'undefined')
@@ -92,6 +93,8 @@ export interface GlobeOptions {
   onPick?: (slug: string | null) => void;
   onPickPlace?: (slug: string) => void;
   onQuality?: (applied: Exclude<Quality, 'auto'>, fps: number) => void;
+  /** ms por frame de la pantalla, medido antes de arrancar (ver measurePeriod). */
+  framePeriod?: number;
   onFlightEnd?: (v: CameraView) => void;
   onTime?: (hour: number) => void;
   /** Marcador del avistamiento (su padre es la caja de la que no sale, definida en CSS). */
@@ -111,6 +114,8 @@ const QUALITY = {
   bajo: { pixelRatio: 1, errorTarget: 16 },
   minimo: { pixelRatio: 0.75, errorTarget: 24 },
 } as const;
+/** Escalones de resolución que la calidad automática cede antes de bajar de perfil. */
+const RES_STEPS = [1, 0.85, 0.7];
 
 export class Globe {
   readonly renderer: WebGLRenderer;
@@ -140,8 +145,9 @@ export class Globe {
   private disposed = false;
   private lastEmit = 0;
   private quality: Exclude<Quality, 'auto'> = 'alto';
-  private fpsSamples: number[] = [];
-  private goodWindows = 0;
+  private governor: FrameGovernor;
+  private shownFps = 0;
+  private resScale = 1;
   /** Techo del perfil automático: el elegido al arrancar según el equipo. */
   private topQuality: Exclude<Quality, 'auto'> = 'alto';
   private autoQuality: boolean;
@@ -180,6 +186,7 @@ export class Globe {
     this.renderer.toneMappingExposure = 1.1;
     this.camera = new PerspectiveCamera(50, 1, 1, 1e9);
     this.autoQuality = (opts.quality ?? 'auto') === 'auto';
+    this.governor = new FrameGovernor(opts.framePeriod);
     this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : 'alto';
 
     const base = opts.tilesBaseUrl.replace(/\/$/, '');
@@ -557,7 +564,9 @@ export class Globe {
 
   setQuality(q: Quality) {
     this.autoQuality = q === 'auto';
-    if (q !== 'auto') this.applyQuality(q);
+    if (q === 'auto') return; // la interfaz repite 'auto' en cada aviso: no tocar lo que la automática cedió
+    this.resScale = 1;
+    this.applyQuality(q);
   }
 
   private applyQuality(q: Exclude<Quality, 'auto'>) {
@@ -665,7 +674,9 @@ export class Globe {
     const c = this.opts.canvas;
     const w = c.clientWidth || innerWidth;
     const h = c.clientHeight || innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio));
+    this.renderer.setPixelRatio(
+      Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio) * this.resScale,
+    );
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -716,6 +727,7 @@ export class Globe {
     }
     const still = !this.flight && now0 - this.stillSince > 300;
     const due = now0 - this.lastRender >= 1000 / 30 - 4;
+    this.trackFps(dt, !still); // antes de dibujar: cambiar el tamaño del lienzo lo borra
     // Perfil mínimo: siempre a 30 FPS como mucho, para no bloquear la página en equipos sin GPU.
     if ((!still && this.quality !== 'minimo') || due) {
       this.lastRender = now0;
@@ -724,7 +736,6 @@ export class Globe {
       else this.renderer.render(this.scene, this.camera);
     }
     this.labels.update(this.camera, this.tiles.ellipsoid, v.alt, this.opts.canvas);
-    this.trackFps(dt);
     const now = performance.now();
     if (now - this.lastEmit > 100) {
       this.lastEmit = now;
@@ -733,28 +744,35 @@ export class Globe {
     }
   };
 
-  /** Perfil automático (ATM-031/042): baja bajo 45 FPS y vuelve a subir si sobra margen. */
-  private trackFps(dt: number) {
-    // Pestaña oculta o pausas largas (cambio de pestaña, depurador): no cuentan como lentitud.
-    if (dt <= 0 || dt >= 0.1 || document.hidden) return;
-    this.fpsSamples.push(1 / dt);
-    if (this.fpsSamples.length < 120) return;
-    const fps = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
-    this.fpsSamples = [];
-    const down = { alto: 'medio', medio: 'bajo', bajo: 'minimo', minimo: 'minimo' } as const;
-    const up = { minimo: 'bajo', bajo: 'medio', medio: 'alto', alto: 'alto' } as const;
-    const rank = { minimo: 0, bajo: 1, medio: 2, alto: 3 } as const;
-    if (this.autoQuality && fps < 45 && this.quality !== 'minimo') {
-      this.applyQuality(down[this.quality]);
-      this.goodWindows = 0;
-    } else if (this.autoQuality && fps > 57 && rank[this.quality] < rank[this.topQuality]) {
-      // ATM-042: sube con histéresis (3 ventanas seguidas holgadas, ~6 s)
-      if (++this.goodWindows >= 3) {
-        this.applyQuality(up[this.quality]);
-        this.goodWindows = 0;
-      }
-    } else this.goodWindows = 0;
-    this.opts.onQuality?.(this.quality, Math.round(fps));
+  /** Perfil automático (ATM-031/042). Primero cede resolución (no se pierde ninguna capa) y solo
+   *  después baja de perfil; al subir, el camino inverso. */
+  private trackFps(dt: number, moving: boolean) {
+    if (document.hidden) return; // pestaña oculta: no cuenta como lentitud
+    const now = performance.now();
+    const verdict = this.governor.push(dt * 1000, now, moving);
+    if (this.governor.fps !== this.shownFps) {
+      this.shownFps = this.governor.fps;
+      this.opts.onQuality?.(this.quality, this.shownFps);
+    }
+    if (!verdict || !this.autoQuality) return;
+    const order = ['minimo', 'bajo', 'medio', 'alto'] as const;
+    const i = order.indexOf(this.quality);
+    const step = RES_STEPS.indexOf(this.resScale);
+    if (verdict !== 'up') {
+      const less = RES_STEPS[step + 1];
+      if (less && (verdict === 'down' || i === 0)) this.resScale = less;
+      else if (i > 0) {
+        this.resScale = 1;
+        this.quality = order[i - 1] as (typeof order)[number];
+      } else return;
+    } else if (step > 0) this.resScale = RES_STEPS[step - 1] as number;
+    else if (i < order.indexOf(this.topQuality)) {
+      this.resScale = RES_STEPS[RES_STEPS.length - 1] as number; // el perfil nuevo empieza con la resolución cedida
+      this.quality = order[i + 1] as (typeof order)[number];
+    } else return;
+    this.applyQuality(this.quality); // también ajusta el tamaño
+    this.governor.hold(now);
+    this.opts.onQuality?.(this.quality, this.shownFps);
   }
 
   /** Datos para el panel ?debug (PLN-020). */

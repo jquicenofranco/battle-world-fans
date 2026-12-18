@@ -4,6 +4,7 @@
 // borroso al acercarse. Ruido procedural en el shader del relieve (más los suelos tileables de 5 dominios, ver SUELOS):
 // hierba en lo verde, ondas de arena en lo arenoso, roca en lo demás. Se apaga por encima de ~9 km.
 import {
+  LinearMipmapLinearFilter,
   type Material,
   type Object3D,
   RepeatWrapping,
@@ -137,6 +138,17 @@ export function addGroundDetail(scene: Object3D) {
   scene.traverse((o) => {
     const mat = (o as Object3D & { material?: Material | Material[] }).material;
     if (!mat) return;
-    for (const m of Array.isArray(mat) ? mat : [mat]) patch(m);
+    for (const m of Array.isArray(mat) ? mat : [mat]) {
+      patch(m);
+      // En vistas rasantes la imagen se encoge en un solo eje: sin mipmaps las calles de las
+      // ciudades parpadean al moverse. +33 % de memoria por textura (256 px).
+      const map = (m as Material & { map?: Texture | null }).map;
+      if (map && !map.generateMipmaps) {
+        map.generateMipmaps = true;
+        map.minFilter = LinearMipmapLinearFilter;
+        map.anisotropy = 4;
+        map.needsUpdate = true;
+      }
+    }
   });
 }
