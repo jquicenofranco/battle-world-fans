@@ -40,10 +40,9 @@ import {
   type CameraView,
   clamp,
   lookAt,
-  lookTarget,
   MAX_ALT,
   MIN_ALT,
-  orbit,
+  orbitAround,
   planFlight,
   R,
   shortestDelta,
@@ -128,6 +127,9 @@ const QUALITY = {
 /** Escalones de resolución que la calidad automática cede antes de bajar de perfil. */
 const RES_STEPS = [1, 0.85, 0.7];
 
+/** Eje de giro del mando: un punto (con su altura) o la propia cámara. */
+type Pivot = { lat: number; lon: number; ground: number } | 'self';
+
 export class Globe {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -180,7 +182,9 @@ export class Globe {
   /** Hueco del lienzo (px CSS) que no tapan cabecera ni panel: ahí se centra la vista. */
   private free: { x: number; y: number; w: number; h: number } | null = null;
   /** Eje de giro mientras se encadenan pasos del mando. */
-  private pivot: { ground: number; lat?: number; lon?: number } | null = null;
+  private pivot: Pivot | null = null;
+  /** Paso del mando en curso: si otra pulsación lo corta, lo que faltaba se suma al siguiente. */
+  private stepLeft: { dh: number; dp: number; zoom: number; t: number } | null = null;
   /** Hito que la cámara sigue encuadrando (se asienta al refinarse el relieve) hasta que el usuario toca algo. */
   private focus: { lat: number; lon: number } | null = null;
   private touch = () => {
@@ -251,6 +255,7 @@ export class Globe {
     // cualquier gesto interrumpe un vuelo (CAM-025)
     this.controls.addEventListener('start', () => {
       this.touch();
+      this.stepLeft = null; // un gesto descarta lo que faltaba del mando
       this.flight?.cancel('interrupted');
     });
     for (const ev of ['pointerdown', 'wheel', 'keydown'] as const)
@@ -460,7 +465,7 @@ export class Globe {
 
   jumpTo(view: CameraView) {
     this.flight?.cancel('interrupted');
-    this.pivot = this.focus = null;
+    this.pivot = this.focus = this.stepLeft = null;
     this.stopControls();
     this.setView(view);
     this.syncControlsFrame();
@@ -509,21 +514,31 @@ export class Globe {
     return true;
   }
 
-  /** Eje para girar: el hito que se mira o, si no hay, el relieve bajo el centro de la vista. */
-  private findPivot() {
-    this.ray.set(this.camera.position, this.camera.getWorldDirection(new Vector3()));
+  /**
+   * Eje para girar: el hito o el relieve que se mira, si está cerca. Lejos (vista de horizonte) o
+   * si el centro es cielo, 'self': la cámara gira sobre sí misma, como quien mueve la cabeza. Girar
+   * alrededor de un punto a decenas de km desplazaba la cámara kilómetros por paso, y con relieve
+   * más alto que la cámara la cuenta daba una distancia negativa y la dejaba mirando al suelo.
+   */
+  private findPivot(): Pivot {
+    const cam = this.camera.position;
+    this.ray.set(cam, this.camera.getWorldDirection(new Vector3()));
     (this.ray as unknown as { firstHitOnly: boolean }).firstHitOnly = true;
-    const lm = this.landmarks.pivot(this.ray.ray);
-    if (lm) {
-      const c = this.tiles.ellipsoid.getPositionToCartographic(lm, {}) as {
+    const v = this.getView();
+    const under = this.elevation(v.lat * DEG, v.lon * DEG) ?? 0;
+    const near = Math.max(3000, 4 * (v.alt - under));
+    const at = (p: Vector3) => {
+      const c = this.tiles.ellipsoid.getPositionToCartographic(p, {}) as {
         lat: number;
         lon: number;
         height: number;
       };
       return { lat: c.lat / DEG, lon: c.lon / DEG, ground: c.height };
-    }
+    };
+    const lm = this.landmarks.pivot(this.ray.ray);
+    if (lm && lm.distanceTo(cam) < near) return at(lm);
     const hit = this.ray.intersectObject(this.tiles.group, true)[0];
-    return { ground: hit ? hit.point.length() - R : 0 };
+    return hit && hit.distance < near ? at(hit.point) : 'self';
   }
 
   /** Mando y teclas: gira (°), inclina (°) y acerca (factor) alrededor de lo que se mira, en `ms`. */
@@ -534,33 +549,44 @@ export class Globe {
       this.pivot ??
       (f && { ...f, ground: this.centerOf(f.lat, f.lon)?.ground ?? 0 }) ??
       this.findPivot();
+    const left = this.stepLeft; // pulsaciones rápidas: no se pierde el giro que faltaba
+    if (left) {
+      dh += left.dh * (1 - left.t);
+      dp += left.dp * (1 - left.t);
+      zoom *= left.zoom ** (1 - left.t);
+    }
     this.flight?.cancel('interrupted');
+    const me = { dh, dp, zoom, t: 0 };
+    this.stepLeft = me;
     this.stopControls();
     this.idleSince = performance.now();
     this.focus = null;
     this.pivot = p;
     const from = this.getView();
-    const t0 = lookTarget(from, p.ground);
-    // si el eje es un hito que no está en el centro, se va centrando durante el paso
-    const view = (t: number) =>
-      orbit(
-        from,
-        dh * t,
-        dp * t,
-        zoom ** t,
-        p.ground,
-        p.lat === undefined
-          ? undefined
-          : {
-              lat: t0.lat + (p.lat - t0.lat) * t,
-              lon: t0.lon + ((p.lon as number) - t0.lon) * t,
-            },
-      );
+    const arc = (t: number): CameraView =>
+      p === 'self'
+        ? {
+            ...from,
+            alt: clamp(from.alt * zoom ** t, MIN_ALT, MAX_ALT),
+            heading: from.heading + dh * t,
+            pitch: clamp(from.pitch + dp * t, 0, 85),
+          }
+        : orbitAround(from, p, p.ground, dh * t, dp * t, zoom ** t);
+    // Un hito que no está justo en el centro: la cámara no se mueve de sitio al empezar, y la
+    // orientación se va ajustando hacia él durante el paso en lugar de saltar.
+    const a0 = arc(0);
+    const dH = shortestDelta(from.heading, a0.heading);
+    const dP = from.pitch - a0.pitch;
+    const view = (t: number) => {
+      const v = arc(t);
+      return { ...v, heading: v.heading + dH * (1 - t), pitch: v.pitch + dP * (1 - t) };
+    };
     return new Promise((resolve) => {
       if (this.opts.reducedMotion) {
         // sin animación: salto, y la pausa marca el ritmo al mantener pulsado
         this.setView(view(1));
         this.syncControlsFrame();
+        me.t = 1;
         return void setTimeout(() => resolve('done'), ms);
       }
       const start = performance.now();
@@ -568,11 +594,15 @@ export class Globe {
       const finish = (r: 'done' | 'interrupted') => {
         cancelAnimationFrame(raf);
         this.flight = null;
-        if (r === 'done') this.syncControlsFrame();
+        if (r === 'done') {
+          this.syncControlsFrame();
+          if (this.stepLeft === me) this.stepLeft = null;
+        }
         resolve(r);
       };
       const step = () => {
         const t = Math.min((performance.now() - start) / ms, 1); // lineal: los pasos encadenan sin tirones
+        me.t = t;
         this.setView(view(t));
         if (t >= 1) return finish('done');
         raf = requestAnimationFrame(step);
@@ -584,7 +614,7 @@ export class Globe {
 
   flyTo(to: CameraView, o: { duration?: number } = {}): Promise<'done' | 'interrupted'> {
     this.flight?.cancel('interrupted');
-    this.pivot = this.focus = null;
+    this.pivot = this.focus = this.stepLeft = null;
     if (this.opts.reducedMotion) {
       // CAM-027: fundido de 400 ms en lugar de vuelo
       const c = this.opts.canvas;

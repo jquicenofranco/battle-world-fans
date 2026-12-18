@@ -185,6 +185,42 @@ export function lookAt(t: LL, range: number, heading = 0, tilt = 68, ground = 0)
   };
 }
 
+/** Cómo se ve el punto `t` (a `ground` m) desde la cámara `v`: distancia, rumbo e inclinación reales. */
+export function aroundPoint(v: CameraView, t: LL, ground = 0) {
+  const p1 = v.lat * DEG;
+  const p2 = t.lat * DEG;
+  const h =
+    Math.sin((p2 - p1) / 2) ** 2 +
+    Math.cos(p1) * Math.cos(p2) * Math.sin(((t.lon - v.lon) * DEG) / 2) ** 2;
+  const g = 2 * Math.asin(Math.min(1, Math.sqrt(h))); // ángulo central cámara → punto
+  const x = (R + v.alt) * Math.cos(g) - (R + ground);
+  const y = (R + v.alt) * Math.sin(g);
+  return {
+    range: Math.hypot(x, y),
+    heading: g < 1e-9 ? v.heading : bearing(t, v) + 180,
+    tilt: Math.atan2(y, x) / DEG,
+  };
+}
+
+/** Gira (°), inclina (°) y acerca (factor) alrededor del punto `t` tal como está, sin recalcularlo. */
+export function orbitAround(
+  v: CameraView,
+  t: LL,
+  ground: number,
+  dHeading: number,
+  dPitch = 0,
+  zoom = 1,
+): CameraView {
+  const a = aroundPoint(v, t, ground);
+  return lookAt(
+    t,
+    Math.max(a.range * zoom, 300),
+    a.heading + dHeading,
+    dPitch ? clamp(a.tilt + dPitch, 0, 80) : a.tilt,
+    ground,
+  );
+}
+
 /** Gira (°), inclina (°) y acerca (factor) alrededor del punto que se mira (o de `to`), sin soltarlo. */
 export function orbit(
   v: CameraView,

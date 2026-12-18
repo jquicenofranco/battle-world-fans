@@ -69,3 +69,21 @@ test('móvil: el hito llega de frente y el mando gira, inclina y deja pellizcar 
   await tilt.tap();
   await expect.poll(async () => (await view(page)).pitch, { timeout: 15_000 }).toBeGreaterThan(50);
 });
+
+test('vista de horizonte: E y Q giran sin dejar de mirar al horizonte', async ({ page }) => {
+  test.slow();
+  // a 1,6 km sobre los tejados de Doomstadt, casi horizontal
+  await page.goto('/acerca?3d=forzar&calidad=minimo#4.4000,0.0000,5200,0.0,81.0');
+  await page.waitForFunction(() => (window as unknown as { __globe?: G }).__globe, null, {
+    timeout: 60_000,
+  });
+  const start = await view(page);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('e'); // seguidas: no se pierde ningún paso
+  await expect.poll(async () => (await view(page)).heading, { timeout: 15_000 }).toBeCloseTo(45, 0);
+  const after = await view(page);
+  expect(after.pitch).toBeCloseTo(start.pitch, 0);
+  expect(after.alt).toBeCloseTo(start.alt, -1);
+  await page.keyboard.press('q');
+  await expect.poll(async () => (await view(page)).heading, { timeout: 15_000 }).toBeCloseTo(30, 0);
+  expect((await view(page)).pitch).toBeCloseTo(start.pitch, 0);
+});

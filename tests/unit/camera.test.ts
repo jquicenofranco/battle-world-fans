@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+  aroundPoint,
   autoPitch,
   formatHash,
   lookAt,
   lookTarget,
   orbit,
+  orbitAround,
   parseHash,
   planFlight,
   shortestDelta,
@@ -130,5 +132,32 @@ describe('órbita alrededor de lo que se mira', () => {
   it('un salto corto ya no cabecea', () => {
     const f = { lat: 4.1, lon: 0, alt: 12000, heading: 0, pitch: 72 };
     expect(planFlight(f, { ...f, heading: 15 }).view(0.5).pitch).toBeCloseTo(72, 6);
+  });
+});
+
+describe('giro alrededor del punto que de verdad se mira', () => {
+  // cámara a 1,5 km mirando al horizonte; delante, a ~5 km, relieve más alto que ella (2 km)
+  const cam = { lat: 4.5, lon: 0, alt: 1500, heading: 0, pitch: 84 };
+  const hill = { lat: 4.545, lon: 0 };
+  it('sin girar, la cámara no se mueve de sitio aunque el punto esté más alto que ella', () => {
+    const v = orbitAround(cam, hill, 2000, 0);
+    expect(v.lat).toBeCloseTo(cam.lat, 6);
+    expect(v.lon).toBeCloseTo(cam.lon, 6);
+    expect(v.alt).toBeCloseTo(cam.alt, 1);
+    expect(aroundPoint(cam, hill, 2000).range).toBeGreaterThan(4000);
+  });
+  it('girar mantiene distancia e inclinación respecto al punto', () => {
+    const a = aroundPoint(cam, hill, 2000);
+    const b = aroundPoint(orbitAround(cam, hill, 2000, 15), hill, 2000);
+    expect(b.range).toBeCloseTo(a.range, 1);
+    expect(b.tilt).toBeCloseTo(a.tilt, 4);
+    expect(shortestDelta(a.heading, b.heading)).toBeCloseTo(15, 3);
+  });
+  it('24 pasos de 15° vuelven al punto de partida', () => {
+    let v: typeof cam = cam;
+    for (let i = 0; i < 24; i++) v = orbitAround(v, hill, 2000, 15);
+    expect(v.lat).toBeCloseTo(cam.lat, 5);
+    expect(v.lon).toBeCloseTo(cam.lon, 5);
+    expect(v.alt).toBeCloseTo(cam.alt, 0);
   });
 });
