@@ -3,6 +3,8 @@
 Globo 3D interactivo y guía de viaje imaginaria por los dominios de Battleworld.
 
 > Sitio de fans no oficial y sin ánimo de lucro. Sin afiliación con Marvel Entertainment ni The Walt Disney Company. Todos los personajes, nombres y conceptos pertenecen a sus respectivos dueños. Todo el arte de este sitio es original.
+>
+> Es arte de fans, hecho por gusto y sin cobrar nada, para imaginar y teorizar cómo podría verse Battleworld en la próxima película.
 
 Las especificaciones están en [`specs/`](specs/README.md) y las decisiones técnicas en [`docs/adr/`](docs/adr/).
 
@@ -60,3 +62,7 @@ Corre en el contenedor `pipeline` (GDAL 3.13.3 fijado por digest + NumPy + pmtil
 ## Licencia
 
 Código bajo AGPL-3.0-or-later; textos y arte originales bajo CC BY-SA 4.0. Detalles y exclusiones en [`LICENSE`](LICENSE).
+
+## Contribuir
+
+Cualquiera puede hacer fork, abrir issues y proponer cambios con pull requests. Solo el mantenedor hace merge a `main`.
