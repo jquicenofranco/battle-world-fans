@@ -361,6 +361,20 @@ export class Globe {
     c.zoomDelta = 0;
   }
 
+  /**
+   * Tras un vuelo o salto, el «arriba» de los controles sigue siendo el del punto de partida y su
+   * rayo contra el relieve sale torcido: subía la cámara decenas de km al llegar. Lo recalcula aquí.
+   */
+  private syncControlsFrame() {
+    const c = this.controls as unknown as {
+      getUpDirection(p: Vector3, out: Vector3): void;
+      _setFrame(up: Vector3): void;
+    };
+    const up = new Vector3();
+    c.getUpDirection(this.camera.position, up);
+    c._setFrame(up);
+  }
+
   /** Marca actividad del usuario (reinicia el temporizador del modo órbita). */
   poke() {
     this.touch();
@@ -370,6 +384,7 @@ export class Globe {
     this.flight?.cancel('interrupted');
     this.stopControls();
     this.setView(view);
+    this.syncControlsFrame();
   }
 
   flyTo(to: CameraView, o: { duration?: number } = {}): Promise<'done' | 'interrupted'> {
@@ -410,7 +425,10 @@ export class Globe {
       const finish = (r: 'done' | 'interrupted') => {
         cancelAnimationFrame(raf);
         this.flight = null;
-        if (r === 'done') this.stopControls();
+        if (r === 'done') {
+          this.stopControls();
+          this.syncControlsFrame();
+        }
         if (r === 'done') this.opts.onFlightEnd?.(this.getView());
         resolve(r);
       };
