@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // F06: los 7 hitos 3D (MUN-030), modelados por código con primitivas (diseño original).
-// Las pirámides de Egyptia cargan además una malla glTF (Higgsfield, piloto H1) al acercarse; el resto,
-// procedural. shortcut: solo 1 de 7 hitos en glTF; generar los demás si el piloto convence (MUN-030b).
+// Cada hito carga al acercarse su malla glTF (Higgsfield, H1) y la procedural queda de respaldo y para
+// el impostor lejano. El tramo del Escudo es solo procedural: 24° de muro no caben en una malla.
 import {
   AmbientLight,
   Box3,
@@ -342,9 +342,17 @@ export class Landmarks {
     private renderer: WebGLRenderer,
   ) {
     const bySlug = new Map(domains.map((d) => [d.slug, d]));
-    const add = (slug: string, obj: Object3D, float = 0, dLat = 0, dLon = 0) => {
+    const add = (slug: string, obj: Object3D, float = 0, dLat = 0, dLon = 0, model?: string) => {
       const d = bySlug.get(slug);
       if (!d) return;
+      // la malla glTF ocupa la mitad del ancho del modelo procedural (las mallas son más altas)
+      const size = new Box3().setFromObject(obj).getSize(new Vector3());
+      const glb = model
+        ? {
+            url: `${import.meta.env.BASE_URL}models/${model}.glb`,
+            width: Math.max(size.x, size.z) * 0.5,
+          }
+        : undefined;
       const up = new Vector3(...ecef(d.lat + dLat, d.lon + dLon)).normalize();
       obj.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), up);
       obj.position.copy(up).multiplyScalar(R + float);
@@ -359,16 +367,14 @@ export class Landmarks {
         const sc = Math.max(m.scale.x, m.scale.y, m.scale.z);
         if ((g.boundingSphere?.radius ?? 0) * sc < 1.5 * KM) m.userData.detail = true;
       });
-      this.items.push({ slug, obj, up, float, ground: 0, nextGround: 0 });
+      this.items.push({ slug, obj, up, float, ground: 0, nextGround: 0, ...(glb && { glb }) });
     };
-    add('doomstadt', castilloYArbol());
-    add('doomgard', fortalezaDoomgard());
-    add('reino-de-manhattan', newAttilan(), 14 * KM);
-    add('killiseum', killiseum());
-    add('weirdworld', islaWeirdworld(), 18 * KM);
-    add('egyptia', piramides());
-    const eg = this.items.find((i) => i.slug === 'egyptia');
-    if (eg) eg.glb = { url: `${import.meta.env.BASE_URL}models/piramides.glb`, width: 12 * KM };
+    add('doomstadt', castilloYArbol(), 0, 0, 0, 'castillo');
+    add('doomgard', fortalezaDoomgard(), 0, 0, 0, 'doomgard');
+    add('reino-de-manhattan', newAttilan(), 14 * KM, 0, 0, 'attilan');
+    add('killiseum', killiseum(), 0, 0, 0, 'killiseum');
+    add('weirdworld', islaWeirdworld(), 18 * KM, 0, 0, 'weirdworld');
+    add('egyptia', piramides(), 0, 0, 0, 'piramides');
     // el tramo del Escudo va en coordenadas del mundo, relativo a su centro
     const up0 = new Vector3(...ecef(-45, 0)).normalize();
     const wall = tramoEscudo(-12, 12, up0.clone().multiplyScalar(R));

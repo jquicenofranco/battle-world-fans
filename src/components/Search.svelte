@@ -112,7 +112,7 @@ function onKey(e: KeyboardEvent) {
 <style>
   .search {
     position: relative;
-    width: min(20rem, 50vw);
+    width: min(18rem, 40vw);
   }
   input {
     width: 100%;

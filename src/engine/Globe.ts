@@ -139,6 +139,7 @@ export class Globe {
   /** Hora en el meridiano 0; el sol da la vuelta en 10 min a velocidad 1 (ATM-012). */
   private hour = 10.7;
   private daySpeed = 1;
+  private keyHandler?: (e: KeyboardEvent) => void;
   private lastCam = new Matrix4();
   private stillSince = 0;
   private lastRender = 0;
@@ -531,7 +532,15 @@ export class Globe {
       this.flyTo({ ...v, ...ll, alt: Math.max(v.alt / 3, MIN_ALT) });
     });
     canvas.tabIndex = 0;
-    canvas.addEventListener('keydown', (e) => this.onKey(e));
+    // Las teclas funcionan sin tener que hacer clic antes en el globo, salvo si se escribe o se
+    // maneja un control (buscador, selectores) o el panel de contenido tiene el foco.
+    this.keyHandler = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (t.closest('input, textarea, select, [contenteditable], dialog, #contenido')) return;
+      this.onKey(e);
+    };
+    addEventListener('keydown', this.keyHandler);
   }
 
   /** CAM-006: flechas, +/−, Q/E, R. */
@@ -677,6 +686,7 @@ export class Globe {
     this.flight?.cancel('interrupted');
     cancelAnimationFrame(this.frame);
     removeEventListener('resize', this.onResize);
+    if (this.keyHandler) removeEventListener('keydown', this.keyHandler);
     this.controls.dispose();
     this.tiles.dispose();
     this.labels?.dispose();

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MUN-011: detalle de suelo por bioma a pocos km de la cámara, para que el relieve no se vea
-// borroso al acercarse. Ruido procedural en el shader del relieve (sin texturas que descargar, salvo la del suelo gamma de Greenland):
+// borroso al acercarse. Ruido procedural en el shader del relieve (más los suelos tileables de 5 dominios, ver SUELOS):
 // hierba en lo verde, ondas de arena en lo arenoso, roca en lo demás. Se apaga por encima de ~9 km.
 import {
   type Material,
@@ -19,33 +19,59 @@ const DEAD = ecef(-61, -22)
   .join(', ');
 const cosDeg = (d: number) => Math.cos((d * Math.PI) / 180).toFixed(5);
 
-// MUN-011/H2: suelo gamma de Greenland con textura tileable (Higgsfield, piloto H2), en un plano
-// tangente al centro del dominio. Se descarga la primera vez que se carga una tesela.
-const GN = new Vector3(...ecef(64, -50)).normalize();
-const GE = new Vector3(0, 0, 1).cross(GN).normalize();
-const GU = GN.clone().cross(GE);
+// MUN-011/H2: suelos tileables de Higgsfield por dominio (centro y radio de src/data/layout.json), en
+// un plano tangente al centro. Cada textura se descarga la primera vez que se carga una tesela.
+const SUELOS = [
+  { file: 'gamma', lat: 64, lon: -50, r: 10 }, // Greenland
+  { file: 'perfection', lat: -60, lon: 42, r: 9 },
+  { file: 'colmena', lat: -64, lon: -62, r: 8 }, // New Xandar
+  { file: 'ceniza', lat: -61, lon: -22, r: 11 }, // Deadlands
+  { file: 'cristal', lat: -38, lon: -6, r: 4 }, // Subterranea, sobre sus grutas
+].map((d, i) => {
+  const n = new Vector3(...ecef(d.lat, d.lon)).normalize();
+  const e = new Vector3(0, 0, 1).cross(n).normalize();
+  return { ...d, i, n, e, u: n.clone().cross(e) };
+});
 const v3 = (a: Vector3) =>
   `vec3(${a
     .toArray()
     .map((x) => x.toFixed(5))
     .join(', ')})`;
-const gamma = { bwGamma: { value: null as Texture | null }, bwGammaOn: { value: 0 } };
-function loadGamma() {
-  if (gamma.bwGamma.value) return;
-  gamma.bwGamma.value = new TextureLoader().load(
-    `${import.meta.env.BASE_URL}textures/suelo-gamma.webp`,
-    () => {
-      gamma.bwGammaOn.value = 1;
-    },
-  );
-  gamma.bwGamma.value.wrapS = gamma.bwGamma.value.wrapT = RepeatWrapping;
-  gamma.bwGamma.value.colorSpace = SRGBColorSpace;
+const uniforms: Record<string, { value: Texture | number | null }> = {};
+for (const d of SUELOS) {
+  uniforms[`bwSuelo${d.i}`] = { value: null };
+  uniforms[`bwSueloOn${d.i}`] = { value: 0 };
 }
+function loadSuelos() {
+  for (const d of SUELOS) {
+    const slot = uniforms[`bwSuelo${d.i}`];
+    if (!slot || slot.value) continue;
+    const t = new TextureLoader().load(
+      `${import.meta.env.BASE_URL}textures/suelo-${d.file}.webp`,
+      () => {
+        const on = uniforms[`bwSueloOn${d.i}`];
+        if (on) on.value = 1;
+      },
+    );
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.colorSpace = SRGBColorSpace;
+    slot.value = t;
+  }
+}
+const SUELO_GLSL = SUELOS.map(
+  (d) => `{
+  float bwG = bwSueloOn${d.i} * smoothstep(${cosDeg(d.r + 1)}, ${cosDeg(Math.max(d.r - 3, 0.5))}, dot(normalize(vDetail), ${v3(d.n)}))
+    * smoothstep(30000.0, 4000.0, length(cameraPosition - vDetail));
+  if (bwG > 0.0) {
+    vec2 uv = vec2(dot(vDetail, ${v3(d.e)}), dot(vDetail, ${v3(d.u)})) / 2500.0;
+    diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(bwSuelo${d.i}, uv).rgb * 1.2, 0.8 * bwG);
+  }
+}`,
+).join('\n');
 
 const NOISE = /* glsl */ `
 varying vec3 vDetail;
-uniform sampler2D bwGamma;
-uniform float bwGammaOn;
+${SUELOS.map((d) => `uniform sampler2D bwSuelo${d.i};\nuniform float bwSueloOn${d.i};`).join('\n')}
 float bwHash(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float bwNoise(vec3 x){
   vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
@@ -55,14 +81,7 @@ float bwNoise(vec3 x){
 `;
 
 const APPLY = /* glsl */ `
-{
-  float bwG = bwGammaOn * smoothstep(${cosDeg(12)}, ${cosDeg(8)}, dot(normalize(vDetail), ${v3(GN)}))
-    * smoothstep(30000.0, 4000.0, length(cameraPosition - vDetail));
-  if (bwG > 0.0) {
-    vec2 uv = vec2(dot(vDetail, ${v3(GE)}), dot(vDetail, ${v3(GU)})) / 2500.0;
-    diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(bwGamma, uv).rgb * 1.2, 0.8 * bwG);
-  }
-}
+${SUELO_GLSL}
 {
   float bwDead = smoothstep(${cosDeg(13)}, ${cosDeg(7)}, dot(normalize(vDetail), vec3(${DEAD})));
   float bwL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -93,7 +112,7 @@ function patch(m: Material) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     prev.call(m, shader, renderer);
-    Object.assign(shader.uniforms, gamma);
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `varying vec3 vDetail;\n${shader.vertexShader.replace(
       '#include <project_vertex>',
       '#include <project_vertex>\n  vDetail = (modelMatrix * vec4(transformed, 1.0)).xyz;',
@@ -110,7 +129,7 @@ function patch(m: Material) {
 
 /** Aplica el detalle a las mallas de una tesela recién cargada. */
 export function addGroundDetail(scene: Object3D) {
-  loadGamma();
+  loadSuelos();
   scene.traverse((o) => {
     const mat = (o as Object3D & { material?: Material | Material[] }).material;
     if (!mat) return;
