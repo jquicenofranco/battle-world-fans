@@ -47,6 +47,11 @@ import { Life } from './layers/life';
 import { Ocean } from './layers/ocean';
 import { PMTerrainPlugin, pmImageryOverlay } from './pmtiles';
 
+// Safari < 16.4 no tiene OffscreenCanvas y 3d-tiles-renderer lo usa (solo 2D) para leer el relieve.
+if (typeof OffscreenCanvas === 'undefined')
+  (globalThis as Record<string, unknown>).OffscreenCanvas = (w: number, h: number) =>
+    Object.assign(document.createElement('canvas'), { width: w, height: h });
+
 export type { CameraView };
 export interface DomainInfo {
   slug: string;

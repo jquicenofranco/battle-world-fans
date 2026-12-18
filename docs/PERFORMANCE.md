@@ -97,3 +97,15 @@ En `(pointer: coarse)` se muestra `public/planeta.webp` (22 KB, captura del prop
 | `/dominios/doomstadt/` | 72          | 99 (TBT 0, LCP 1,7 s)  | 92         |
 
 Contra: en móvil el 3D llega tras el primer gesto, no solo.
+
+## Matriz de navegadores (2026-12-18, Windows, motores de Playwright)
+
+| Motor                       | Resultado                                                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome con GPU              | Globo 3D en «alto»; 10 vuelos a 60 FPS                                                                                                  |
+| Chromium headless (sin GPU) | Detecta render por software y ofrece «Activar el globo 3D», como debe                                                                   |
+| Firefox                     | Globo 3D funcionando                                                                                                                    |
+| WebKit (motor de Safari)    | Globo 3D funcionando. Antes fallaba por falta de `OffscreenCanvas` (Safari < 16.4); se añadió un sustituto con `<canvas>` en `Globe.ts` |
+| Emulación de móvil táctil   | Imagen fija y 3D al primer toque                                                                                                        |
+
+Sin probar: Safari real en macOS/iOS y teléfonos Android reales.
