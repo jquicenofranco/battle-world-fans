@@ -121,6 +121,7 @@ const searchItems = [
     </header>
 
     <main id="contenido" class="panel" tabindex="-1">
+      <button type="button" class="panel-toggle" aria-expanded="true" onclick="this.setAttribute('aria-expanded', String(!document.documentElement.classList.toggle('panel-off')))">{t.panelToggle}</button>
       <slot />
     </main>
 

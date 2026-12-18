@@ -9,6 +9,8 @@ test('táctil: imagen fija hasta el primer gesto', async ({ page }) => {
   await expect(page.locator('.globe-poster')).toBeVisible();
   await expect(page.getByText('Toca la pantalla para activar el globo 3D.')).toBeVisible();
   expect(await page.evaluate(() => !!(window as { __globe?: unknown }).__globe)).toBe(false);
+  // El hueco entre la cabecera y el panel es del globo: el aviso legal lo tapaba y se tragaba los gestos.
+  expect(await page.evaluate(() => document.elementFromPoint(200, 300)?.tagName)).toBe('CANVAS');
 });
 
 test.describe('ayuda de navegación', () => {

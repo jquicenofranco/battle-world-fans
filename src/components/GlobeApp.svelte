@@ -386,6 +386,20 @@ onMount(() => {
     top: 4.5rem;
     font-weight: 600;
   }
+  /* Móvil: el panel ocupa la parte baja; los avisos van al hueco del globo. */
+  @media (max-width: 640px) {
+    .globe-msg,
+    .globe-caption {
+      bottom: auto;
+      top: 30dvh;
+      width: max-content;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .skip-intro {
+      top: 9.5rem;
+    }
+  }
   .globe-debug {
     position: absolute;
     right: 1rem;

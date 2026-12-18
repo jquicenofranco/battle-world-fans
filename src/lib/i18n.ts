@@ -12,6 +12,7 @@ export const UI = {
     characters: 'Personajes',
     about: 'Acerca de',
     otherLang: 'English',
+    panelToggle: 'Ocultar / mostrar',
     ogLocale: 'es_ES',
   },
   en: {
@@ -21,6 +22,7 @@ export const UI = {
     characters: 'Characters',
     about: 'About',
     otherLang: 'Español',
+    panelToggle: 'Hide / show',
     ogLocale: 'en_US',
   },
 } as const satisfies Record<Locale, Record<string, string>>;

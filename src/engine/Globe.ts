@@ -134,6 +134,7 @@ export class Globe {
   private topQuality: Exclude<Quality, 'auto'> = 'alto';
   private autoQuality: boolean;
   private tmpM = new Matrix4();
+  private tmpV = new Vector3();
   private onResize = () => this.resize();
   private idleSince = performance.now();
   /** Hora en el meridiano 0; el sol da la vuelta en 10 min a velocidad 1 (ATM-012). */
@@ -181,9 +182,13 @@ export class Globe {
     this.tiles.registerPlugin(new UpdateOnChangePlugin());
     this.tiles.ellipsoid.radius.set(R, R, R);
     this.tiles.errorTarget = QUALITY[this.quality].errorTarget;
-    // Menos trabajo de parseo por frame: evita picos al cargar teselas (NFR-001).
-    this.tiles.parseQueue.maxJobs = 1;
+    // Con 1 trabajo, afinar una vista tardaba ~5 s (cada tesela espera a su descarga); con 6, ~0,6 s
+    // y sin frames lentos (medido en la página publicada).
+    this.tiles.parseQueue.maxJobs = 6;
     this.tiles.processNodeQueue.maxJobs = 8;
+    // El mínimo debe ir por debajo del máximo: con el de fábrica (0,3 GiB) el caché se llenaba
+    // sin poder vaciarse y el relieve dejaba de cargar detalle tras unos minutos de exploración.
+    this.tiles.lruCache.minBytesSize = 0.15 * 2 ** 30;
     this.tiles.lruCache.maxBytesSize = 0.25 * 2 ** 30;
     this.scene.add(this.tiles.group);
     // MUN-011: detalle de suelo procedural al acercarse
@@ -464,9 +469,24 @@ export class Globe {
   private placeSun() {
     const lon = (12 - this.hour) * 15 * DEG;
     const dec = 23.4 * DEG; // inclinación fija: verano en el norte
-    this.sun.position
-      .set(Math.cos(dec) * Math.cos(lon), Math.cos(dec) * Math.sin(lon), Math.sin(dec))
-      .multiplyScalar(R * 10);
+    const s = this.sun.position.set(
+      Math.cos(dec) * Math.cos(lon),
+      Math.cos(dec) * Math.sin(lon),
+      Math.sin(dec),
+    );
+    // Cerca del suelo siempre hay luz: de noche (y en el sur polar) las ciudades se veían negras al
+    // acercarse. Por debajo de ~3000 km el sol se acerca hasta quedar a 35° o más sobre el horizonte.
+    const cam = this.tmpV.copy(this.camera.position);
+    const close = clamp((3e6 - (cam.length() - R)) / 2e6, 0, 1);
+    const ang = s.angleTo(cam.normalize());
+    const max = 55 * DEG;
+    if (close > 0 && ang > max) {
+      const k = ((ang - max) / ang) * close;
+      s.multiplyScalar(Math.sin((1 - k) * ang))
+        .addScaledVector(cam, Math.sin(k * ang))
+        .normalize();
+    }
+    s.multiplyScalar(R * 10);
   }
 
   // ——— contenido ———
@@ -625,10 +645,8 @@ export class Globe {
       this.setView(v);
     }
     const t = this.clock.getElapsed();
-    if (this.daySpeed) {
-      this.hour = (this.hour + (dt * this.daySpeed * 24) / 600) % 24;
-      this.placeSun();
-    }
+    if (this.daySpeed) this.hour = (this.hour + (dt * this.daySpeed * 24) / 600) % 24;
+    this.placeSun();
     this.atmosphere.update(this.camera, v.alt, t);
     this.ocean.update(this.camera, t);
     this.life.update(t, v.alt, this.camera);
