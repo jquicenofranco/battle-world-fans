@@ -6,6 +6,7 @@ import '../styles/global.css';
 import { getCollection } from 'astro:content';
 import { ClientRouter } from 'astro:transitions';
 import Consent from '../components/Consent.svelte';
+import Demo from '../components/Demo.svelte';
 import GlobeApp from '../components/GlobeApp.svelte';
 import Help from '../components/Help.svelte';
 import Layers from '../components/Layers.svelte';
@@ -158,6 +159,7 @@ const searchItems = [
     </header>
 
     <main id="contenido" class="panel" tabindex="-1">
+      <div class="demo-slot"><Demo client:idle transition:persist="demo" /></div>
       <button type="button" class="panel-toggle" aria-expanded="true" onclick="this.setAttribute('aria-expanded', String(!document.documentElement.classList.toggle('panel-off')))">{t.panelToggle}</button>
       <slot />
     </main>

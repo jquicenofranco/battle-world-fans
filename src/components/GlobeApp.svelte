@@ -10,6 +10,7 @@ import { href, stripBase } from '../lib/site';
 import {
   $camera as camera,
   $caption as caption,
+  $globe as globeRef,
   $hover as hover,
   $layers as layers,
   $quality as quality,
@@ -148,6 +149,7 @@ onMount(() => {
       // con movimiento reducido el sol no se mueve (ATM-012)
       if (reduced) time.set({ ...time.get(), speed: 0 });
       (window as unknown as { __globe: Globe }).__globe = globe;
+      globeRef.set(globe);
       globe.jumpTo(fromHash ?? DEFAULT);
       for (const [k, v] of Object.entries(layers.get())) globe.setLayer(k as never, v);
       status.set('ready');
@@ -217,6 +219,7 @@ onMount(() => {
     unsubT();
     unsubTime();
     removeEventListener('keydown', onKeySkip);
+    globeRef.set(null);
     globe?.dispose();
   };
 });

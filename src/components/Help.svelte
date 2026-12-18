@@ -3,6 +3,7 @@
      Se abre con el botón «Ayuda» o la tecla «?». En la primera visita sale un aviso que apunta aquí. -->
 <script lang="ts">
 import { onMount } from 'svelte';
+import { $demo as demo } from '../stores';
 
 let dialog: HTMLDialogElement;
 let hint = $state(false);
@@ -11,6 +12,13 @@ function openHelp() {
   hint = false;
   localStorage.setItem('bw-ayuda', '1');
   dialog.showModal();
+}
+
+function startDemo() {
+  hint = false;
+  localStorage.setItem('bw-ayuda', '1');
+  dialog.close();
+  demo.set(0);
 }
 
 onMount(() => {
@@ -33,7 +41,7 @@ onMount(() => {
   <button type="button" class="q" onclick={openHelp} aria-haspopup="dialog" aria-label="Ayuda" title="Cómo moverse (tecla ?)">?</button>
   {#if hint}
     <p class="hint" role="status">
-      ¿Primera vez? Pulsa <strong>?</strong> para ver cómo moverte por el globo.
+      ¿Primera vez? <button type="button" class="go" onclick={startDemo}>Ver el demo</button> o pulsa <strong>?</strong> para ver los controles.
       <button type="button" class="x" aria-label="Cerrar aviso" onclick={() => { hint = false; localStorage.setItem('bw-ayuda', '1'); }}>×</button>
     </p>
   {/if}
@@ -42,6 +50,7 @@ onMount(() => {
 <dialog bind:this={dialog} aria-labelledby="ayuda-titulo" onclick={(e) => e.target === dialog && dialog.close()}>
   <form method="dialog" class="top"><button type="submit" class="x" aria-label="Cerrar ayuda">×</button></form>
   <h2 id="ayuda-titulo">Cómo moverse por Battleworld</h2>
+  <p><button type="button" class="go" onclick={startDemo}>Ver el demo interactivo (2 min)</button> Te enseña a moverte, acercarte y buscar, paso a paso.</p>
 
   <h3>Con ratón</h3>
   <dl>
@@ -100,6 +109,12 @@ onMount(() => {
     font-weight: 700;
     width: 2.75rem;
     padding: 0.35rem 0;
+  }
+  .go {
+    color: #000;
+    background: var(--focus);
+    border-color: var(--focus);
+    font-weight: 600;
   }
   .top {
     float: right;

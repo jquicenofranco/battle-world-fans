@@ -590,7 +590,9 @@ export class Globe {
     this.keyHandler = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (t.closest('input, textarea, select, [contenteditable], dialog, #contenido')) return;
+      if (t.closest('input, textarea, select, [contenteditable], dialog')) return;
+      // la tarjeta del demo vive en el panel, pero con el foco en sus botones el globo sigue obedeciendo
+      if (t.closest('#contenido') && !t.closest('[data-globe-keys]')) return;
       this.onKey(e);
     };
     addEventListener('keydown', this.keyHandler);
