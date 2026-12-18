@@ -45,7 +45,6 @@ function cloudTexture() {
   const rand = mulberry(2015);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, w, h);
-  ctx.filter = 'blur(6px)';
   for (let i = 0; i < 2600; i++) {
     const y = h * (0.5 + (rand() - 0.5) * 0.85);
     const x = rand() * w;
@@ -58,7 +57,14 @@ function cloudTexture() {
       ctx.fill();
     }
   }
-  const t = new CanvasTexture(c);
+  // un solo desenfoque al final: con filter activo en cada elipse tardaba segundos
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const octx = out.getContext('2d') as CanvasRenderingContext2D;
+  octx.filter = 'blur(6px)';
+  octx.drawImage(c, 0, 0);
+  const t = new CanvasTexture(out);
   t.anisotropy = 4;
   return t;
 }
@@ -107,7 +113,8 @@ export class Atmosphere {
     this.halo = new Mesh(new SphereGeometry(R * 1.045, 96, 48), this.haloMat);
 
     this.cloudMat = new MeshStandardMaterial({
-      color: 0xffffff,
+      // gris: con el sol a 3,2 queda en ~1 lineal; blanco puro se mezclaba en HDR y velaba el planeta
+      color: new Color(0.32, 0.32, 0.32),
       alphaMap: cloudTexture(),
       transparent: true,
       opacity: 0.6,

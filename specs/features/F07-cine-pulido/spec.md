@@ -1,6 +1,6 @@
 # F07 — Cine, pulido e i18n
 
-**Fase**: 7 · **Estado**: Implementada en local, parcial (ver docs/ESTADO.md) · **Depende de**: F02–F06 · **NFR**: todos
+**Fase**: 7 · **Estado**: Implementada en local, salvo rendimiento Lighthouse en móvil (71–73; escritorio 88–92) y matriz de navegadores (ver docs/ESTADO.md) · **Depende de**: F02–F06 · **NFR**: todos
 
 ## Requisitos
 

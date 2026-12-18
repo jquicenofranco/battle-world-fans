@@ -5,10 +5,21 @@ import { TilesFadePlugin, UpdateOnChangePlugin } from '3d-tiles-renderer/plugins
 import { GlobeControls } from '3d-tiles-renderer/three';
 import { PMTiles } from 'pmtiles';
 import {
+  BloomEffect,
+  EffectComposer,
+  EffectPass,
+  RenderPass,
+  SMAAEffect,
+  ToneMappingEffect,
+  ToneMappingMode,
+} from 'postprocessing';
+import {
   ACESFilmicToneMapping,
   AmbientLight,
   DirectionalLight,
+  HalfFloatType,
   Matrix4,
+  NoToneMapping,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -21,7 +32,9 @@ import type { LayerId, Quality } from '../stores';
 import { type CameraView, clamp, MAX_ALT, MIN_ALT, planFlight, R } from './camera/math';
 import { Atmosphere } from './layers/atmosphere';
 import { Borders, type DomainFeature, findDomain } from './layers/borders';
+import { Effects } from './layers/effects';
 import { Labels } from './layers/labels';
+import { Landmarks } from './layers/landmarks';
 import { Life } from './layers/life';
 import { PMTerrainPlugin, pmImageryOverlay } from './pmtiles';
 
@@ -75,10 +88,14 @@ export class Globe {
   private controls: GlobeControls;
   private clock = new Timer();
   private sun = new DirectionalLight(0xfff4e0, 3.2);
-  private atmosphere: Atmosphere;
+  private atmosphere!: Atmosphere;
   private borders: Borders | null = null;
-  private labels: Labels;
-  private life: Life;
+  private labels!: Labels;
+  private life!: Life;
+  private effects!: Effects;
+  private landmarks!: Landmarks;
+  private composer!: EffectComposer;
+  private post = true;
   private features: DomainFeature[] = [];
   private flight: { cancel: (r: 'done' | 'interrupted') => void } | null = null;
   private frame = 0;
@@ -95,10 +112,14 @@ export class Globe {
     this.idleSince = performance.now();
   };
 
-  private constructor(private opts: GlobeOptions) {
+  private constructor(
+    private opts: GlobeOptions,
+    context: WebGL2RenderingContext,
+  ) {
     const { canvas } = opts;
     this.renderer = new WebGLRenderer({
       canvas,
+      context, // el mismo contexto de la prueba de GPU: crear otro costaba ~450 ms
       antialias: true,
       logarithmicDepthBuffer: true,
       powerPreference: 'high-performance',
@@ -117,7 +138,7 @@ export class Globe {
       new PMTerrainPlugin(terrain, {
         maxZoom: 6,
         heightScale: HEIGHT_SCALE,
-        overlay: pmImageryOverlay([detail, imagery], 12, 7),
+        overlay: pmImageryOverlay([detail, imagery], 15, 7),
         applyOverlayTexture: true,
       }) as never,
     );
@@ -149,18 +170,53 @@ export class Globe {
 
     this.sun.position.set(1, 0.35, 0.6).multiplyScalar(R * 10);
     this.scene.add(this.sun, new AmbientLight(0x8090b0, 0.35));
+  }
+
+  /** Capas en tareas separadas: la página sigue respondiendo mientras arranca el globo (NFR-001). */
+  private async build() {
+    const opts = this.opts;
+    const base = opts.tilesBaseUrl.replace(/\/$/, '');
+    const pause = () => new Promise<void>((r) => setTimeout(r, 0));
     this.atmosphere = new Atmosphere(this.scene, this.sun);
+    await pause();
     this.labels = new Labels(opts.labelsRoot, opts.domains, (slug) => opts.onPick?.(slug));
     this.life = new Life(this.scene, opts.domains, this.sun);
+    await pause();
+    this.effects = new Effects(this.scene, opts.domains, this.sun);
+    await pause();
+    this.landmarks = new Landmarks(this.scene, opts.domains, this.tiles.group);
+    await pause();
+    // ATM-030: bloom solo en lo muy brillante (emisivos) + SMAA, tone mapping al final de la cadena.
+    this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType });
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(
+      new EffectPass(
+        this.camera,
+        new BloomEffect({
+          luminanceThreshold: 1.4,
+          luminanceSmoothing: 0.3,
+          intensity: 1,
+          mipmapBlur: true,
+          radius: 0.7,
+        }),
+        new SMAAEffect(),
+        new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
+      ),
+    );
     this.loadBorders(`${base}/world/domains.geojson`);
-    this.bindPointer(canvas);
+    this.bindPointer(opts.canvas);
     addEventListener('resize', this.onResize);
     this.resize();
   }
 
   static async init(opts: GlobeOptions): Promise<Globe> {
-    const probe = document.createElement('canvas');
-    const gl = probe.getContext('webgl2');
+    // Mismos atributos que usaría WebGLRenderer, para entregarle este contexto.
+    const gl = opts.canvas.getContext('webgl2', {
+      antialias: true,
+      alpha: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    });
     if (!gl) throw new Error('unsupported');
     // Sin GPU (SwiftShader, llvmpipe) el globo bloquea la página: mejor el atlas sin 3D (NFR-005).
     const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -169,11 +225,16 @@ export class Globe {
     if (software && !opts.allowSoftware) throw new Error('software');
     // Perfil inicial: sin GPU, el mínimo; en táctiles (móviles), medio; si no, alto. Luego se ajusta por FPS.
     const coarse = matchMedia('(pointer: coarse)').matches;
-    const g = new Globe(opts);
-    if ((opts.quality ?? 'auto') === 'auto')
-      g.applyQuality(software ? 'minimo' : coarse ? 'medio' : 'alto');
+    const g = new Globe(opts, gl);
+    await g.build();
+    if (g.disposed) return g;
+    const q = opts.quality ?? 'auto';
+    g.applyQuality(q !== 'auto' ? q : software ? 'minimo' : coarse ? 'medio' : 'alto');
     g.jumpTo({ lat: 8, lon: 0, alt: 1.5e7, heading: 0, pitch: 0 });
-    g.loop();
+    // Compila los shaders en paralelo (KHR_parallel_shader_compile) en vez de en el primer frame.
+    await g.renderer.compileAsync(g.scene, g.camera);
+    // primer frame en su propia tarea
+    if (!g.disposed) g.frame = requestAnimationFrame(g.loop);
     return g;
   }
 
@@ -316,7 +377,10 @@ export class Globe {
     if (id === 'fronteras') this.borders?.setVisible(visible);
     if (id === 'etiquetas') this.labels.setVisible(visible);
     if (id === 'nubes') this.atmosphere.clouds.visible = visible;
-    if (id === 'vida') this.life.setVisible(visible);
+    if (id === 'vida') {
+      this.life.setVisible(visible);
+      this.effects.setVisible(visible);
+    }
     if (id === 'escudo') this.life.shield.visible = visible;
     if (id === 'noche') this.life.setNight(visible);
   }
@@ -330,7 +394,12 @@ export class Globe {
     this.quality = q;
     this.tiles.errorTarget = QUALITY[q].errorTarget;
     this.atmosphere.clouds.visible = q === 'alto' || q === 'medio';
-    this.life.setDensity(q === 'alto' ? 1 : q === 'medio' ? 0.6 : q === 'bajo' ? 0.3 : 0.15);
+    const density = q === 'alto' ? 1 : q === 'medio' ? 0.6 : q === 'bajo' ? 0.3 : 0.15;
+    this.life.setDensity(density);
+    this.effects.setDensity(density);
+    // Postprocesado solo en Alto y Medio (ATM-041); sin él, el tone mapping lo hace el renderer.
+    this.post = q === 'alto' || q === 'medio';
+    this.renderer.toneMapping = this.post ? NoToneMapping : ACESFilmicToneMapping;
     this.resize();
   }
 
@@ -417,6 +486,7 @@ export class Globe {
     const h = c.clientHeight || innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.quality].pixelRatio));
     this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
@@ -427,6 +497,8 @@ export class Globe {
     this.frame = requestAnimationFrame(this.loop);
     this.clock.update();
     const dt = Math.min(this.clock.getDelta(), 0.1);
+    // Rayo contra el relieve (no atravesar el suelo) solo cerca: es lo más caro de cada frame (NFR-001).
+    this.controls.adjustHeight = this.camera.position.length() - R < 300_000;
     if (!this.flight) this.controls.update(dt);
     this.controls.adjustCamera(this.camera);
     this.camera.updateMatrixWorld();
@@ -445,10 +517,14 @@ export class Globe {
     const t = this.clock.getElapsed();
     this.atmosphere.update(this.camera, v.alt, t);
     this.life.update(t, v.alt, this.camera);
+    const pxPerRad = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * DEG) / 2));
+    this.effects.update(t, v.alt, pxPerRad);
+    this.landmarks.update(this.camera.position);
     this.borders?.update(v.alt);
     // Perfil mínimo: dibuja uno de cada dos frames para no bloquear la página en equipos sin GPU.
     if (this.quality !== 'minimo' || ++this.frameCount % 2 === 0)
-      this.renderer.render(this.scene, this.camera);
+      if (this.post) this.composer.render(dt);
+      else this.renderer.render(this.scene, this.camera);
     this.labels.update(this.camera, this.tiles.ellipsoid, v.alt, this.opts.canvas);
     this.trackFps(dt);
     const now = performance.now();
@@ -493,7 +569,8 @@ export class Globe {
     removeEventListener('resize', this.onResize);
     this.controls.dispose();
     this.tiles.dispose();
-    this.labels.dispose();
+    this.labels?.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
   }
 }

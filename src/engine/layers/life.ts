@@ -18,7 +18,7 @@ import type { DomainInfo } from '../Globe';
 import { rng } from './atmosphere';
 
 const DEG = Math.PI / 180;
-const ecef = (lat: number, lon: number, h = 0) => {
+export const ecef = (lat: number, lon: number, h = 0) => {
   const r = R + h;
   return [
     r * Math.cos(lat * DEG) * Math.cos(lon * DEG),
@@ -27,8 +27,8 @@ const ecef = (lat: number, lon: number, h = 0) => {
   ] as const;
 };
 
-const LOGDEPTH_V = '#include <common>\n#include <logdepthbuf_pars_vertex>';
-const LOGDEPTH_F = '#include <logdepthbuf_pars_fragment>';
+export const LOGDEPTH_V = '#include <common>\n#include <logdepthbuf_pars_vertex>';
+export const LOGDEPTH_F = '#include <logdepthbuf_pars_fragment>';
 
 /** Colores de los brillos por efecto de dominio (VID-010..). */
 const FX_COLOR: Record<string, string> = {

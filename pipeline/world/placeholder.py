@@ -18,8 +18,9 @@ from pmtiles.tile import Compression, TileType, zxy_to_tileid
 from pmtiles.writer import Writer
 
 gdal.UseExceptions()
+gdal.SetConfigOption('GDAL_PAM_ENABLED', 'NO')  # sin preview-imagery.png.aux.xml
 SEED = 2015
-W, H = int(os.environ.get('WORLD_W', 8192)), int(os.environ.get('WORLD_H', 4096))
+W, H = int(os.environ.get('WORLD_W', 16384)), int(os.environ.get('WORLD_H', 8192))
 OUT = '/tiles/world'
 MERC = 20037508.342789244
 
@@ -32,27 +33,33 @@ BIOMAS = {  # color base (sRGB) del placeholder; costuras bruscas entre dominios
 }
 
 
-def noise(shape, rng, octaves=6, base=4):
-    """fBm de ruido de valor sobre la esfera (periódico en longitud)."""
+def noise(shape, rng, octaves=6, base=4, strip=512):
+    """fBm de ruido de valor sobre la esfera (periódico en longitud), por franjas de filas.
+
+    Las rejillas salen del rng en el mismo orden que antes: el resultado no depende de strip.
+    """
     h, w = shape
-    lat = np.linspace(math.pi / 2, -math.pi / 2, h)[:, None]
+    n = 64
+    grids = [rng.random((n, n, n)).astype(np.float32) for _ in range(octaves)]
+    lats = np.linspace(math.pi / 2, -math.pi / 2, h)[:, None]
     lon = np.linspace(-math.pi, math.pi, w, endpoint=False)[None, :]
-    x, y, z = np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat) * np.ones_like(lon)
-    total, amp = np.zeros(shape, np.float32), 1.0
-    for o in range(octaves):
-        f = base * 2 ** o
-        n = 64
-        grid = rng.random((n, n, n)).astype(np.float32)
-        px, py, pz = (((c + 1) * 0.5 * f) % n for c in (x, y, z))
-        i, j, k = px.astype(int), py.astype(int), pz.astype(int)
-        u, v, t = (a - a.astype(int) for a in (px, py, pz))
-        u, v, t = (a * a * (3 - 2 * a) for a in (u, v, t))
-        i1, j1, k1 = (i + 1) % n, (j + 1) % n, (k + 1) % n
-        c = lambda a, b, d: grid[a, b, d]  # noqa: E731
-        val = ((c(i, j, k) * (1 - u) + c(i1, j, k) * u) * (1 - v) + (c(i, j1, k) * (1 - u) + c(i1, j1, k) * u) * v) * (1 - t) \
-            + ((c(i, j, k1) * (1 - u) + c(i1, j, k1) * u) * (1 - v) + (c(i, j1, k1) * (1 - u) + c(i1, j1, k1) * u) * v) * t
-        total += amp * (val - 0.5)
-        amp *= 0.5
+    total = np.zeros(shape, np.float32)
+    for r0 in range(0, h, strip):
+        lat = lats[r0:r0 + strip]
+        x, y, z = np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat) * np.ones_like(lon)
+        amp = 1.0
+        for o, grid in enumerate(grids):
+            f = base * 2 ** o
+            px, py, pz = (((c + 1) * 0.5 * f) % n for c in (x, y, z))
+            i, j, k = px.astype(int), py.astype(int), pz.astype(int)
+            u, v, t = (a - a.astype(int) for a in (px, py, pz))
+            u, v, t = (a * a * (3 - 2 * a) for a in (u, v, t))
+            i1, j1, k1 = (i + 1) % n, (j + 1) % n, (k + 1) % n
+            c = lambda a, b, d: grid[a, b, d]  # noqa: E731
+            val = ((c(i, j, k) * (1 - u) + c(i1, j, k) * u) * (1 - v) + (c(i, j1, k) * (1 - u) + c(i1, j1, k) * u) * v) * (1 - t) \
+                + ((c(i, j, k1) * (1 - u) + c(i1, j, k1) * u) * (1 - v) + (c(i, j1, k1) * (1 - u) + c(i1, j1, k1) * u) * v) * t
+            total[r0:r0 + strip] += amp * (val - 0.5)
+            amp *= 0.5
     return total
 
 
@@ -101,33 +108,37 @@ def build_world(layout):
     elev = np.where(is_land, elev + wall * 5200, elev)
     elev = np.where(is_land, np.maximum(elev, 5), np.minimum(elev, -20))
 
-    # color (MUN-009: costuras bruscas entre dominios; variación interna con ruido)
-    rgb = np.zeros((H, W, 3), np.float32)
-    deep, shallow = np.array((8, 24, 58)), np.array((30, 92, 120))
-    t = np.clip((elev + 2500) / 2500, 0, 1)[..., None] ** 2
-    rgb[:] = deep * (1 - t) + shallow * t
+    # color (MUN-009: costuras bruscas entre dominios; variación interna con ruido).
+    # Por franjas de filas: a 16.384 × 8.192 el color entero en float no cabe en la VM de Docker.
+    del best, cont, wall
     n3 = noise((H, W), rng, 5, 24)
-    for idx, d in enumerate(surf):
-        m = label == idx
-        base = np.array(BIOMAS[d['bioma']], np.float32)
-        alt_c = base * np.array((0.78, 0.86, 0.72))  # segundo tono del bioma
-        k = np.clip(0.5 + n3[m] * 1.6, 0, 1)[:, None]
-        rgb[m] = base * (1 - k) + alt_c * k
-    # playas y tierras bajas junto a la costa
-    coast = is_land & (land < 0.075)
-    rgb[coast] = rgb[coast] * 0.6 + np.array((200, 186, 140)) * 0.4
-    # sombreado del relieve horneado en la imagen (luz del noroeste)
-    gy, gx = np.gradient(elev.astype(np.float32))
-    px = 40_000_000 / W
-    hs = (-gx - gy) / px * 6
-    shade = np.clip(1 + np.where(is_land, hs, 0) + n2 * 0.18, 0.55, 1.35)[..., None]
-    rgb = np.where(is_land[..., None], rgb * shade, rgb)
-    snow = (elev + n2 * 400 > 3400)[..., None]
-    rgb = np.where(snow, rgb * 0.25 + 0.75 * np.array((236, 240, 245)), rgb)
-    ice = (np.abs(lat) + n1 * 6 > 78)
-    rgb[np.broadcast_to(ice, (H, W))] = (230, 237, 244)
+    gy, gx = np.gradient(elev)
+    hs = (-gx - gy) / (40_000_000 / W) * 6  # sombreado del relieve horneado (luz del noroeste)
+    del gx, gy
+    deep, shallow, beach, white = (np.array(c, np.float32) for c in
+                                   ((8, 24, 58), (30, 92, 120), (200, 186, 140), (236, 240, 245)))
+    tints = [np.array(BIOMAS[d['bioma']], np.float32) for d in surf]
+    rgb = np.zeros((H, W, 3), np.uint8)
+    for r0 in range(0, H, 512):
+        s = slice(r0, r0 + 512)
+        el, lab, isl = elev[s], label[s], is_land[s]
+        t = np.clip((el + 2500) / 2500, 0, 1)[..., None] ** 2
+        c = deep * (1 - t) + shallow * t
+        for idx, base in enumerate(tints):
+            m = lab == idx
+            alt_c = base * np.array((0.78, 0.86, 0.72), np.float32)  # segundo tono del bioma
+            k = np.clip(0.5 + n3[s][m] * 1.6, 0, 1)[:, None]
+            c[m] = base * (1 - k) + alt_c * k
+        coast = isl & (land[s] < 0.075)  # playas y tierras bajas junto a la costa
+        c[coast] = c[coast] * 0.6 + beach * 0.4
+        shade = np.clip(1 + np.where(isl, hs[s], 0) + n2[s] * 0.18, 0.55, 1.35)[..., None]
+        c = np.where(isl[..., None], c * shade, c)
+        c = np.where((el + n2[s] * 400 > 3400)[..., None], c * 0.25 + 0.75 * white, c)  # nieve
+        c[np.abs(lat[s]) + n1[s] * 6 > 78] = (230, 237, 244)  # hielo polar
+        rgb[s] = np.clip(c, 0, 255)
+    ice = np.abs(lat) + n1 * 6 > 78
     elev = np.where(ice & (elev < 0), 30, elev)
-    return elev, np.clip(rgb, 0, 255).astype(np.uint8), label, surf
+    return elev, rgb, label, surf
 
 
 def geo_ds(array, bands):

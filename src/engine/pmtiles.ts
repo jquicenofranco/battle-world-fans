@@ -33,8 +33,17 @@ export function pmImageryOverlay(archives: PMTiles[], levels: number, baseMaxZoo
       const t = await a.getZxy(z, x, y, signal);
       if (t) return toTexture(await createImageBitmap(new Blob([t.data]), BITMAP));
     }
-    const dz = Math.max(z - baseMaxZoom, 1);
-    const t = await base.getZxy(z - dz, x >> dz, y >> dz, signal);
+    // Ancestro más cercano: primero en el archivo de detalle (zonas de alto detalle), luego la base.
+    let dz = 1;
+    let t: Awaited<ReturnType<PMTiles['getZxy']>>;
+    if (archives.length > 1)
+      for (; z - dz > baseMaxZoom && !t; dz++)
+        t = await archives[0]?.getZxy(z - dz, x >> dz, y >> dz, signal);
+    if (t) dz--;
+    else {
+      dz = Math.max(z - baseMaxZoom, 1);
+      t = await base.getZxy(z - dz, x >> dz, y >> dz, signal);
+    }
     if (!t) throw new Error(`Tesela ausente: ${z}/${x}/${y}`);
     const n = 2 ** dz;
     const s = 256 / n;

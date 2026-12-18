@@ -38,3 +38,44 @@ Equipo de referencia (GPU integrada Intel), Chrome real con ventana 1280×720, b
 - JS inicial por página: 35,5 KB gzip (presupuesto 450 KB). El motor (three.js + 3d-tiles-renderer, ~215 KB gzip) se carga después del contenido.
 - Perfil inicial automático: alto en escritorio, medio en táctiles, mínimo sin GPU (con botón para activar el 3D). Baja un escalón si la media cae por debajo de 45 FPS.
 - Pendiente: medir en un móvil real (perfil bajo ≥ 30 FPS) y en Safari (sin equipo Apple).
+
+## Lighthouse (F07), 2026-12-18
+
+Lighthouse 13 (`npx lighthouse@13`, Chrome estable sin ventana pero con la GPU del equipo de referencia), build de producción (`pnpm build && pnpm preview`) y contenedor `tiles`. Móvil = perfil por defecto (CPU ×4, red lenta simulada); escritorio = `--preset=desktop`. Formato: rendimiento / accesibilidad / buenas prácticas / SEO.
+
+| Página                 | Móvil antes          | Móvil después        | Escritorio antes     | Escritorio después   |
+| ---------------------- | -------------------- | -------------------- | -------------------- | -------------------- |
+| `/`                    | 52 / 100 / 100 / 100 | 61 / 100 / 100 / 100 | 66 / 100 / 100 / 100 | 62 / 100 / 100 / 100 |
+| `/dominios/`           | 53 / 100 / 100 / 100 | 61 / 100 / 100 / 100 | 65 / 100 / 100 / 100 | 62 / 100 / 100 / 100 |
+| `/dominios/doomstadt/` | 50 / 100 / 100 / 100 | 61 / 100 / 100 / 100 | 63 / 100 / 100 / 100 | 63 / 100 / 100 / 100 |
+| `/acerca/`             | 53 / 100 / 100 / 100 | 61 / 100 / 100 / 100 | 66 / 100 / 100 / 100 | 62 / 100 / 100 / 100 |
+
+- Arreglado: el cambio de fuente (Inter) movía el pie en móvil (CLS 0,256). Ahora la fuente latina se precarga y el CLS es 0 en todas las páginas.
+- Sin resolver (motor, fuera de esta tarea): el bloqueo del hilo principal al arrancar el globo. TBT de 2,8 s en escritorio y 12,1 s en móvil; FCP y LCP son 0,4 s / 1,4 s. Con el módulo del globo bloqueado (`--blocked-url-patterns='*Globe.*'`) la misma página da TBT 0 ms, así que todo el coste es del arranque del motor. Un perfil de CPU en Chrome real atribuye ese coste a `Globe.init`: el contexto WebGL de sondeo (`getContext('webgl2')` + `getParameter`, ~450 ms), `WebGLRenderer.setSize` (~590 ms) y el enlace síncrono de shaders en el primer frame (`getProgramParameter(LINK_STATUS)`, ~560 ms). Entre la primera medición y la segunda el motor sumó capas (efectos, hitos) y el TBT de escritorio pasó de 1,5 s a 2,8 s. Posibles arreglos: reutilizar el contexto de sondeo en el `WebGLRenderer`, compilar con `renderer.compileAsync()` antes del primer frame y repartir la creación de capas en varias tareas (ceder el hilo entre ellas).
+- Accesibilidad: Lighthouse da 100 y axe-core no encuentra violaciones WCAG 2.2 A/AA (tema claro y oscuro) en `/`, `/en/`, `/dominios`, `/dominios/doomstadt`, `/personajes`, `/personajes/doom` y `/acerca` (`tests/e2e/pulido.spec.ts`).
+
+## Arranque del motor y Lighthouse tras el ajuste (2026-12-18)
+
+Cambios: el contexto WebGL de la prueba de GPU se reutiliza en el renderer; las capas se crean en tareas separadas; los shaders se compilan con `compileAsync`; la textura de nubes se desenfoca una sola vez (antes, ~7 800 elipses con `filter: blur`, el mayor bloqueo: ~2 s); los controles solo lanzan el rayo contra el relieve por debajo de 300 km.
+
+| Página                 | Móvil (rend./acc./buenas prác./SEO) | Escritorio           |
+| ---------------------- | ----------------------------------- | -------------------- |
+| `/`                    | 73 / 100 / 100 / 100                | 92 / 100 / 100 / 100 |
+| `/dominios/`           | 73 / 100 / 100 / 100                | 88 / 100 / 100 / 100 |
+| `/dominios/doomstadt/` | 71 / 100 / 100 / 100                | 89 / 100 / 100 / 100 |
+| `/acerca/`             | 72 / 100 / 100 / 100                | 91 / 100 / 100 / 100 |
+
+- Escritorio queda en 88–92 (objetivo 90). Móvil simulado (CPU ×4) en 71–73: lo que falta es compilar shaders y subir texturas a la GPU al arrancar el globo, que no se puede repartir más sin retrasar el 3D. Pendiente medir en un móvil real.
+- 10 vuelos (`tests/perf/globo.mjs`, con efectos, hitos y postprocesado): 5 frames > 50 ms en total (antes 15), casi todos a 60 FPS.
+
+### Coste por efecto (VID-040)
+
+Tiempo de GPU por frame (mediana de 60 frames, `EXT_disjoint_timer_query_webgl2`, GPU integrada Intel, 1280×720, perfil Alto), quitando cada grupo en cascada:
+
+| Vista                        | Todo    | − materia (humo, polvo, nieve, niebla, enjambres) | − brillos (chispas, tormentas, lava, rejilla, gamma, Arcadia) y cúpula | − hitos 3D | − postprocesado |
+| ---------------------------- | ------- | ------------------------------------------------- | ---------------------------------------------------------------------- | ---------- | --------------- |
+| Órbita 4 000 km sobre el sur | 4,03 ms | 3,94                                              | 3,82                                                                   | 3,90       | 3,15            |
+| Doomstadt a 25 km            | 5,18 ms | 5,01                                              | 4,92                                                                   | 4,51       | 3,92            |
+
+- Partículas por requisito: VID-004 4 200, VID-005 ~4 750, VID-020 1 500, VID-021 1 900, VID-022 450, VID-023 1 400, VID-024 2 400, VID-025 220, VID-026 600, VID-028 800, VID-029 1 000, VID-030 300, VID-031 1 500. Medio usa el 60 %, Bajo el 30 % y Mínimo el 15 %; Bajo y Mínimo sin postprocesado.
+- Las partículas grandes (niebla, gamma) se limitaron a 48 px en pantalla: a 96 px su relleno costaba ~60 ms por frame.

@@ -1,0 +1,29 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { getCollection, getEntry, render } from 'astro:content';
+import Sources from '../../components/Sources.astro';
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+
+export async function getStaticPaths() {
+  const places = await getCollection('places');
+  return places.map((p) => ({ params: { slug: p.id }, props: { entry: p } }));
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const domain = await getEntry(entry.data.domain);
+const { lat, lon } = entry.data;
+// vista inclinada desde el sur, a 30 km, para ver el hito de frente
+const fly = `${(lat - 0.45).toFixed(4)},${lon.toFixed(4)},30000,0,60`;
+const description = (entry.body ?? '').trim().split('\n')[0]?.slice(0, 155) ?? entry.data.name;
+---
+
+<AtlasLayout title={entry.data.name} description={description}>
+  <div data-fly={fly}>
+    <p class="kicker">Lugar</p>
+    <h1>{entry.data.name}</h1>
+    {domain && <p>En <a href={`/dominios/${domain.id}`}>{domain.data.name}</a></p>}
+    <Content />
+    <p><a href={`/lugares/${entry.id}#${fly}`}>Volar aquí</a></p>
+    <Sources />
+  </div>
+</AtlasLayout>

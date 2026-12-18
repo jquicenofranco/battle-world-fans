@@ -1,0 +1,26 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// CIN-021: portada en inglés. Las fichas siguen en español (contenido en inglés opcional).
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+import { SITE_NAME } from '../../lib/site';
+---
+
+<AtlasLayout
+  title={SITE_NAME}
+  description="Interactive fan atlas of the planet Battleworld: a 3D globe to explore its domains."
+>
+  <h1>Battleworld Atlas</h1>
+  <p>
+    A fan-made atlas of a planet stitched together from scraps of different worlds. Spin the globe,
+    zoom into its cities and pick a domain to read its guide.
+  </p>
+  <ul>
+    <li>Drag to rotate; scroll or pinch to zoom; right-click to tilt.</li>
+    <li>With the keyboard: focus the globe and use the arrows, + and −, Q/E to rotate and R for north.</li>
+  </ul>
+  <p>
+    The domain and character guides are only available in Spanish for now:
+    <a href="/dominios" hreflang="es">domain list</a>, or start with the capital,
+    <a href="/dominios/doomstadt" hreflang="es">Doomstadt</a>.
+  </p>
+</AtlasLayout>

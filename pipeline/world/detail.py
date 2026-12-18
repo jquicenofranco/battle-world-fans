@@ -2,8 +2,10 @@
 """Zona de alto detalle de Doomstadt (MUN-008), procedural y reproducible.
 
 Lee /tiles/world/imagery.pmtiles (z7) y escribe /tiles/world/imagery-detail.pmtiles con
-teselas z8-11 solo en la zona: la base se amplía desde z7 y encima se pinta la ciudad
-(avenidas radiales, cuadrícula de calles, murallas en anillo, río y castillo central).
+teselas z8-14 solo en la zona, cada vez más estrecha hacia el centro (LEVELS): z8-11 en ±5°,
+z12 hasta la muralla exterior, z13 hasta la intermedia y z14 (~10 m/px) en el núcleo.
+La base se amplía desde z7 (bilineal) y encima se pinta la ciudad (avenidas radiales,
+cuadrícula de calles, edificios, murallas en anillo, río y castillo central).
 El motor pide primero este archivo y, si no tiene la tesela, cae al de todo el planeta.
 """
 import math
@@ -17,8 +19,10 @@ from pmtiles.writer import Writer
 gdal.UseExceptions()
 OUT = '/tiles/world'
 CENTER = (0.0, 5.0)  # lon, lat (src/data/layout.json → doomstadt)
-ZONE = (-5.0, 0.0, 5.0, 10.0)  # oeste, sur, este, norte
-ZMIN, ZMAX = 8, 11
+# zoom → semiancho (grados) alrededor del centro; murallas en 0,55 / 1,4 / 2,6°
+LEVELS = {8: 5.0, 9: 5.0, 10: 5.0, 11: 5.0, 12: 3.0, 13: 1.5, 14: 0.75}
+ZMIN, ZMAX = min(LEVELS), max(LEVELS)
+ZONE = (CENTER[0] - 5.0, CENTER[1] - 5.0, CENTER[0] + 5.0, CENTER[1] + 5.0)  # oeste, sur, este, norte
 
 
 def tile_lonlat(z, x, y):
@@ -71,7 +75,11 @@ def city(base, lon, lat):
     u, v = (dx * c - dy * s) / 0.018, (dx * s + dy * c) / 0.018
     bu, bv = np.floor(u), np.floor(v)
     roof = hash2(bu, bv)
-    block = np.stack([96 + roof * 60, 88 + roof * 40, 78 + roof * 30], -1)
+    # edificios: 8×8 parcelas por manzana (~250 m), tejado propio y callejones (~25 m)
+    lu, lv = u * 8, v * 8
+    lot = 0.85 + 0.3 * hash2(np.floor(lu), np.floor(lv))
+    lot = np.where(np.minimum(lu % 1, lv % 1) < 0.1, 0.7, lot)
+    block = np.stack([96 + roof * 60, 88 + roof * 40, 78 + roof * 30], -1) * lot[..., None]
     dens = np.clip(1.2 - r / 3.6, 0, 1)[..., None]
     rgb = np.where(inside[..., None], rgb * (1 - 0.85 * dens) + block * 0.85 * dens, rgb)
     street = (np.minimum(u - bu, v - bv) < 0.12) & inside
@@ -90,7 +98,7 @@ def city(base, lon, lat):
     rgb[river & (r < 4)] = (36, 78, 104)
     # castillo central: piedra oscura con brillo verde-bronce
     keep = r < 0.16
-    rgb[keep] = np.array((52, 64, 46)) + 30 * hash2(np.floor(dx / 0.01), np.floor(dy / 0.01))[keep][:, None]
+    rgb[keep] = np.array((52, 64, 46)) + 30 * hash2(np.floor(dx / 0.0025), np.floor(dy / 0.0025))[keep][:, None]
     rgb[(r > 0.16) & (r < 0.18)] = (120, 140, 70)
     return np.clip(rgb, 0, 255)
 
@@ -101,24 +109,31 @@ def main():
         base_cache = {}
 
         def base_tile(z, x, y):
-            """Recorta y amplía la tesela z7 que contiene (z, x, y)."""
+            """Recorta y amplía (bilineal) la tesela z7 que contiene (z, x, y)."""
             k = z - 7
             px, py = x >> k, y >> k
             if (px, py) not in base_cache:
                 base_cache[(px, py)] = decode(src.get(7, px, py))
             img = base_cache[(px, py)]
             n = 2 ** k
-            ox, oy = (x - (px << k)) * 256 // n, (y - (py << k)) * 256 // n
-            sub = img[oy:oy + 256 // n, ox:ox + 256 // n]
-            return np.repeat(np.repeat(sub, n, 0), n, 1) if n <= 256 else sub
+
+            def axis(o):  # shortcut: sin vecinas, el borde de cada tesela z7 se repite
+                c = np.clip((o * 256 + np.arange(256) + 0.5) / n - 0.5, 0, 255)
+                i0 = np.floor(c).astype(int)
+                return i0, np.minimum(i0 + 1, 255), (c - i0)[:, None]
+
+            x0, x1, fx = axis(x - (px << k))
+            y0, y1, fy = axis(y - (py << k))
+            rows = img[y0] * (1 - fy[..., None]) + img[y1] * fy[..., None]
+            return rows[:, x0] * (1 - fx) + rows[:, x1] * fx
 
         tiles = []
-        for z in range(ZMIN, ZMAX + 1):
+        for z, e in LEVELS.items():
             n = 2 ** z
-            x0 = int((ZONE[0] + 180) / 360 * n)
-            x1 = int((ZONE[2] + 180) / 360 * n)
+            x0 = int((CENTER[0] - e + 180) / 360 * n)
+            x1 = int((CENTER[0] + e + 180) / 360 * n)
             ty = lambda lat: int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)  # noqa: E731
-            y0, y1 = ty(ZONE[3]), ty(ZONE[1])
+            y0, y1 = ty(CENTER[1] + e), ty(CENTER[1] - e)
             for x in range(x0, x1 + 1):
                 for y in range(y0, y1 + 1):
                     lon, lat = tile_lonlat(z, x, y)

@@ -34,11 +34,13 @@
     "astro": "7.5.2",
     "nanostores": "1.5.5",
     "pmtiles": "4.5.0",
+    "postprocessing": "6.39.6",
     "svelte": "5.61.1",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.66.0",
     "@types/three": "0.187.0",

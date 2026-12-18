@@ -54,6 +54,10 @@ async function syncRoute(fly: boolean) {
     skipFly = false;
     return;
   }
+  // páginas de lugar: la vista va en data-fly (lat,lon,alt,rumbo,inclinación)
+  const place = document.querySelector<HTMLElement>('[data-fly]')?.dataset.fly;
+  const pv = place ? parseHash(`#${place}`) : null;
+  if (globe && fly && pv) return void globe.flyTo(pv);
   if (!globe || !slug || !fly) return;
   const v = await viewFor(slug);
   if (v) globe.flyTo(v);

@@ -15,6 +15,7 @@ const { Content } = await render(entry);
 const d = entry.data;
 const parent = d.parent ? await getEntry(d.parent) : null;
 const children = (await getCollection('domains')).filter((x) => x.data.parent?.id === entry.id);
+const places = (await getCollection('places')).filter((p) => p.data.domain.id === entry.id);
 const characters = (await getCollection('characters')).filter((c) =>
   c.data.domains.some((r) => r.id === entry.id),
 );
@@ -83,6 +84,15 @@ const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name
     <Content />
 
     {(entry.body ?? "").includes("class=\"spoiler\"") || (finalRulers.length > 0) ? <p class="spoiler-hint">Esta ficha tiene spoilers ocultos. Puedes mostrarlos en «Capas».</p> : null}
+
+    {places.length > 0 && (
+      <section>
+        <h2>Lugares destacados</h2>
+        <ul class="grid-list">
+          {places.map((p) => <li><a href={`/lugares/${p.id}`}>{p.data.name}</a></li>)}
+        </ul>
+      </section>
+    )}
 
     {characters.length > 0 && (
       <section>

@@ -1,6 +1,6 @@
 # F05 — Vida y efectos de dominio
 
-**Fase**: 5 · **Estado**: Implementada en local, parcial (ver docs/ESTADO.md) · **Depende de**: F03, F04 · **NFR**: 001, 002
+**Fase**: 5 · **Estado**: Implementada en local (ver docs/ESTADO.md) · **Depende de**: F03, F04 · **NFR**: 001, 002
 
 ## Objetivo
 

@@ -1,6 +1,6 @@
 # F06 — Pipeline del mundo final y hitos 3D
 
-**Fase**: 6 · **Estado**: Parcial: placeholder + detalle de Doomstadt (ver docs/ESTADO.md) · **Depende de**: F01 (pipeline placeholder), F04 (fronteras) · **NFR**: 006, 007, 008 · **Constitución**: C-010..C-013, C-019
+**Fase**: 6 · **Estado**: Implementada en local con arte procedural; Higgsfield pendiente de aprobación (ver docs/ESTADO.md) · **Depende de**: F01 (pipeline placeholder), F04 (fronteras) · **NFR**: 006, 007, 008 · **Constitución**: C-010..C-013, C-019
 
 ## Objetivo
 
