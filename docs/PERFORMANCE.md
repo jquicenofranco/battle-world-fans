@@ -86,3 +86,14 @@ Tiempo de GPU por frame (mediana de 60 frames, `EXT_disjoint_timer_query_webgl2`
 - Los shaders de lo que aún no se ve (hitos, cúpula, impostores) se compilan 2,5 s después del arranque en una escena aparte; antes se compilaban a mitad de un vuelo (31 frames > 50 ms).
 - 10 vuelos: **1 frame > 50 ms** en total, 60 FPS de media en todos.
 - Lighthouse (rendimiento; accesibilidad, buenas prácticas y SEO siguen en 100): escritorio 87 en `/`, `/dominios/`, `/dominios/doomstadt/` y `/acerca/` (TBT ~300 ms: evaluar el módulo 3D ~210 ms y el primer frame ~150 ms); móvil simulado 71–72.
+
+## Arranque diferido en pantallas táctiles (2026-12-18)
+
+En `(pointer: coarse)` se muestra `public/planeta.webp` (22 KB, captura del propio globo generada con `node scripts/poster.mjs`) y el motor 3D arranca al primer gesto (toque, tecla, rueda) o a los 8 s. `?3d=` o `?calidad=` en la URL lo arrancan de inmediato.
+
+| Página                 | Móvil antes | Móvil ahora            | Escritorio |
+| ---------------------- | ----------- | ---------------------- | ---------- |
+| `/`                    | 72          | 100 (TBT 0, LCP 1,4 s) | 92         |
+| `/dominios/doomstadt/` | 72          | 99 (TBT 0, LCP 1,7 s)  | 92         |
+
+Contra: en móvil el 3D llega tras el primer gesto, no solo.

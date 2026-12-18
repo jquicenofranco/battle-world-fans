@@ -18,7 +18,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0.2
 spoilers: false
-verified: false
+verified: true
 ---
 
 El Valley of Doom es tierra de horizontes largos. El viajero llega por un camino polvoriento entre cañones de roca rojiza, donde el viento silba entre las paredes y los halcones vuelan en círculos sobre las mesetas. Más allá se abren salinas blancas que deslumbran al mediodía y crujen bajo los cascos de los caballos.

@@ -22,7 +22,7 @@ fx:
 clouds: 0.4
 lifeDensity: 0.3
 spoilers: false
-verified: false
+verified: true
 ---
 
 Bajo los cimientos de la capital se extiende un segundo mundo que pocos visitantes llegan a conocer. Norseheim es una red de grutas tan amplias que en algunas cabría una ciudad entera, y se entra por escaleras talladas que descienden durante horas hasta que la luz del día se convierte en un recuerdo.

@@ -14,6 +14,7 @@ inhabitants:
   - Mutantes esclavizados que construyen pirámides
 series:
   - Forever Yesterday
+  - Secret Wars
   - Secret Wars Journal
 layer: superficie
 palette:
@@ -23,7 +24,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Egyptia es un desierto dorado atravesado por un río ancho y lento. Todo lo que vive se concentra en sus orillas: palmerales, campos de cultivo, canales de riego y aldeas de adobe que se ven desde lejos por el humo de sus hornos. Más allá de esa franja verde solo hay dunas, viento y un calor que no da tregua hasta la puesta del sol.

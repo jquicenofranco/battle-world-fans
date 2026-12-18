@@ -17,7 +17,7 @@ fx: []
 clouds: 0.2
 lifeDensity: 0.7
 spoilers: false
-verified: false
+verified: true
 ---
 
 Mutopia es una de las pocas tierras del sur donde el viajero puede bajar la guardia. La ciudad entera gira en torno a la enseñanza: bibliotecas abiertas día y noche, aulas al aire libre, talleres y laboratorios donde cualquiera puede asomarse a ver qué se investiga.

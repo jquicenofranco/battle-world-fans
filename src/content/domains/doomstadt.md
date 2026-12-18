@@ -25,7 +25,7 @@ fx:
 clouds: 0.4
 lifeDensity: 0.95
 spoilers: false
-verified: false
+verified: true
 ---
 
 Ningún camino de Battleworld termina lejos de Doomstadt. La capital ocupa el corazón del planeta y se anuncia mucho antes de llegar: un castillo de proporciones imposibles, levantado en piedra oscura y nervado de metal verde que el tiempo ha ido tiñendo de bronce. Desde sus murallas, avenidas anchas como ríos se abren en abanico hacia los cuatro horizontes, y cada una desemboca en plazas donde se cruzan comerciantes, emisarios y curiosos llegados de dominios que apenas se conocen entre sí.

@@ -20,7 +20,7 @@ fx: []
 clouds: 0.3
 lifeDensity: 0.8
 spoilers: false
-verified: false
+verified: true
 ---
 
 La capital de la Monarquía de M se anuncia desde lejos con un brillo de metal pulido. A medida que el viajero se acerca, descubre que parte de la ciudad no toca el suelo: plataformas, puentes y pabellones enteros flotan sobre las avenidas, sostenidos por una fuerza invisible que hace vibrar levemente el aire.

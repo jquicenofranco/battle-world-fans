@@ -19,7 +19,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 X-Topia es una isla que se ve antes de poder tocarse. Desde los barcos que pasan a distancia se distinguen sus colinas verdes, sus playas de arena clara y, sobre todo, la línea de boyas, faros y torres que la rodean por completo. Es el perímetro de cuarentena, y ningún viajero lo cruza sin permiso expreso.

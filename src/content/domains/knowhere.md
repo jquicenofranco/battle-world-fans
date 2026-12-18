@@ -16,7 +16,7 @@ fx: []
 clouds: 0
 lifeDensity: 0.2
 spoilers: false
-verified: false
+verified: true
 ---
 
 Basta levantar la vista en una noche clara para verla: Knowhere es la luna de Battleworld, un trozo de roca irregular que gira despacio en el cielo. No es redonda como las lunas de los cuentos. Tiene salientes, hendiduras y una cara mucho más abrupta que la otra, y su silueta cambia según el ángulo desde el que se mire.

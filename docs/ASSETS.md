@@ -22,9 +22,18 @@ Los generados son reproducibles: mismo script + misma semilla + mismas entradas 
 | Los 7 hitos 3D (castillo y árbol cósmico, tramo del Escudo, Doomgard, New Attilan, Killiseum, isla de Weirdworld, pirámides)                                                                                                              | `src/engine/layers/landmarks.ts`                     | Original del proyecto: modelados por código con primitivas de three.js; diseño propio, sin figuras ni arte oficial                                                                                                                                                | Código (sin Higgsfield ni glTF)                                             | AGPL-3.0 (código) / CC BY-SA 4.0 (diseño) |
 | Efectos de dominio (humo, clima, niebla, chispas, cúpula de Limbo…)                                                                                                                                                                       | `src/engine/layers/effects.ts`                       | Original del proyecto: partículas procedurales en shader, semilla 2015                                                                                                                                                                                            | Código                                                                      | AGPL-3.0                                  |
 | Textos de los 7 lugares                                                                                                                                                                                                                   | `src/content/places/*.md`                            | Original del proyecto                                                                                                                                                                                                                                             | —                                                                           | CC BY-SA 4.0                              |
+| Imagen fija del planeta para móviles                                                                                                                                                                                                      | `public/planeta.webp`                                | Original del proyecto: captura del propio globo (`scripts/poster.mjs`)                                                                                                                                                                                            | Código                                                                      | CC BY-SA 4.0                              |
 
 Regenerar el mundo: `pnpm world:placeholder` (ver `README.md`).
 
 ## Higgsfield
 
 Sin uso todavía. Cada generación se registrará aquí con prompt, modelo, fecha, coste y resultado (`specs/reference/higgsfield.md`).
+
+## Higgsfield: saldo y costes consultados (2026-12-18, plan de créditos paso 1–2)
+
+- Saldo: 372 créditos (plan Plus). Términos de uso: Higgsfield no reclama la propiedad de las salidas ni restringe su uso (sección 4.4); no son exclusivas y no pueden usarse para entrenar modelos.
+- Imagen `gpt_image_2_6`: 0,75 créditos a 1k, 1,25 a 2k. `z_image` (borrador): 0,15.
+- 3D `multi_image_to_3d` con textura: 30 créditos por malla.
+- Coste previsto: piloto ≈ 34 (2 texturas a 1k + 1 imagen de referencia + 1 malla); lote completo H1+H2 ≈ 225; máximo con reintentos ≈ 440, por encima del saldo, así que los reintentos 3D solo se gastan en los hitos que fallen.
+- Aún no se ha generado nada.

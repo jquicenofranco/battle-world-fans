@@ -17,7 +17,7 @@ fx:
 clouds: 0
 lifeDensity: 0
 spoilers: false
-verified: false
+verified: true
 ---
 
 La Zona Negativa no está en el horizonte ni en el cielo, sino debajo de todo. Según los pocos estudios que existen, funciona como el núcleo de Battleworld: el corazón oculto sobre el que descansan los dominios, los mares y la muralla del sur.

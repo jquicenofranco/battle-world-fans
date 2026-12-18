@@ -20,7 +20,7 @@ fx:
 clouds: 0.9
 lifeDensity: 0.6
 spoilers: false
-verified: false
+verified: true
 ---
 
 Desde fuera, Limbo parece una burbuja colosal posada sobre el paisaje: una cúpula de fuerza translúcida que encierra una ciudad entera. Al atravesarla, el viajero siente un golpe de calor y descubre que dentro el cielo es rojo, de un rojo espeso que nunca cambia del todo entre el día y la noche.

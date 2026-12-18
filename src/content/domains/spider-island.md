@@ -19,7 +19,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.8
 spoilers: false
-verified: false
+verified: true
 ---
 
 Spider-Island es una gran ciudad que parece haber sido envuelta para regalo por una mano gigantesca. Redes blancas y brillantes cuelgan entre los rascacielos, cubren puentes enteros y forman techos sobre las avenidas. Al amanecer, cuando el rocío se condensa en ellas, la ciudad entera reluce como si estuviera hecha de cristal.

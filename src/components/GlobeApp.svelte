@@ -30,6 +30,9 @@ let errorMsg = $state('');
 let intro = $state(false);
 let skipFly = false;
 let software = $state(false);
+/** Imagen fija del planeta en pantallas táctiles hasta que el 3D está listo (ATM-030). */
+let waiting = $state(false);
+const poster = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 let enable3d = $state<() => void>(() => {});
 const colors = $derived(Object.fromEntries(domains.map((d) => [d.slug, d.color])));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -153,7 +156,21 @@ onMount(() => {
       console.error(e);
     }
   };
-  start();
+  // ATM-030: en táctiles el 3D arranca al primer gesto (o a los 8 s); mientras, se ve la imagen fija.
+  // Así la página queda usable antes en móviles modestos.
+  const go = () => {
+    clearTimeout(lazyTimer);
+    for (const ev of WAKE) removeEventListener(ev, go);
+    waiting = false;
+    start();
+  };
+  const WAKE = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+  let lazyTimer: ReturnType<typeof setTimeout> | undefined;
+  if (poster && !params.has('3d') && !params.has('calidad')) {
+    for (const ev of WAKE) addEventListener(ev, go, { passive: true });
+    waiting = true;
+    lazyTimer = setTimeout(go, 8000);
+  } else start();
   enable3d = () => {
     localStorage.setItem('bw-3d', '1');
     status.set('loading');
@@ -180,6 +197,8 @@ onMount(() => {
   addEventListener('keydown', onKeySkip);
   return () => {
     disposed = true;
+    clearTimeout(lazyTimer);
+    for (const ev of WAKE) removeEventListener(ev, go);
     document.removeEventListener('astro:page-load', onPage);
     removeEventListener('popstate', onPop);
     unsubLayers();
@@ -192,6 +211,9 @@ onMount(() => {
 });
 </script>
 
+{#if poster && $status !== 'ready'}
+  <img class="globe-poster" src="/planeta.webp" alt="" width="720" height="732" fetchpriority="high" />
+{/if}
 <canvas bind:this={canvas} class="globe-canvas" class:ready={$status === 'ready'} aria-label="Globo 3D de Battleworld. Arrastra para girar, rueda para acercar; flechas, + y − con el teclado."></canvas>
 <div bind:this={labelsRoot} class="globe-labels" aria-hidden="true"></div>
 
@@ -207,7 +229,9 @@ onMount(() => {
   <button type="button" class="skip-intro" onclick={skipIntro}>Saltar intro</button>
 {/if}
 
-{#if $status === 'loading'}
+{#if waiting}
+  <div class="globe-msg" role="status">Toca la pantalla para activar el globo 3D.</div>
+{:else if $status === 'loading'}
   <div class="globe-msg" role="status">Cargando el planeta…</div>
 {:else if $status === 'unsupported'}
   <div class="globe-msg interactive" role="status">
@@ -231,6 +255,14 @@ onMount(() => {
 {/if}
 
 <style>
+  .globe-poster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
   .globe-canvas {
     opacity: 0;
     transition: opacity 1.2s ease;

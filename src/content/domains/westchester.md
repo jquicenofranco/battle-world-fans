@@ -19,7 +19,7 @@ fx: []
 clouds: 0.3
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Westchester tiene el encanto de un domingo por la tarde. El viajero llega por carreteras flanqueadas de robles y arces, pasa junto a buzones pintados, jardines cuidados y niños en bicicleta, y enseguida tiene la sensación de haber entrado en otra época, una de colores intensos y música pegadiza saliendo de las ventanas.

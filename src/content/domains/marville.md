@@ -17,7 +17,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.5
 spoilers: false
-verified: false
+verified: true
 ---
 
 Marville da la impresión de haber salido de una caja de juguetes. Es un pueblo pequeño, de calles curvas y casitas bajas pintadas en tonos pastel: rosa fresa, azul bebé, verde menta, amarillo mantequilla. Los tejados son redondeados, casi abombados, como si estuvieran hinchados de aire, y las chimeneas terminan en pequeñas cúpulas. Hasta las farolas y los buzones tienen formas suaves, sin una sola arista con la que hacerse daño.

@@ -17,7 +17,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.05
 spoilers: false
-verified: false
+verified: true
 ---
 
 Breakland es una herida en el mapa. Hace unos treinta años el Escudo cedió en este tramo y lo que entró por la brecha arrasó varias regiones enteras antes de que se pudiera cerrar. Lo que queda es una franja ancha de tierra quemada pegada al pie de la muralla, donde ningún dominio ha querido volver a instalarse.

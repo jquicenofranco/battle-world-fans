@@ -21,7 +21,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.7
 spoilers: false
-verified: false
+verified: true
 ---
 
 City no es una ciudad, sino cuatro, y cada una cuenta una historia distinta. Viajar por este dominio es como pasar las páginas de un álbum en el que se mezclan el futuro, el desorden y la ruina.

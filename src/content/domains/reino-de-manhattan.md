@@ -24,7 +24,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.95
 spoilers: true
-verified: false
+verified: true
 ---
 
 El Reino de Manhattan es la ciudad de tres pisos, y conviene saber en cuál se encuentra uno antes de pedir indicaciones. En el nivel del suelo, dos versiones de Manhattan se han soldado entre sí: las avenidas de una continúan en las de la otra sin aviso, hay barrios repetidos con pequeñas diferencias y edificios que aparecen dos veces a pocas manzanas de distancia. Los taxistas presumen de conocer ambas mitades; pocos lo consiguen.

@@ -20,7 +20,7 @@ fx: []
 clouds: 0.7
 lifeDensity: 0.7
 spoilers: false
-verified: false
+verified: true
 ---
 
 Bar Sinister recibe al viajero con una niebla húmeda y una luz extraña: las farolas de la ciudad arden con un resplandor rojo que tiñe los adoquines, los portales y hasta el vapor que sale de las alcantarillas. De día el cielo es gris y pesado; de noche, ese rojo lo cubre todo.

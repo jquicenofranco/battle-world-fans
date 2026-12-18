@@ -18,7 +18,7 @@ fx:
 clouds: 0.4
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 New Xandar es una planicie abierta y ventosa, al sur del Escudo, donde el horizonte está salpicado de colmenas. No son construcciones como las de un pueblo: son montículos enormes, retorcidos y brillantes, levantados por una especie de insectos venidos de otro mundo. Algunas superan en altura a una colina y desprenden de noche una luz pálida y verdosa.

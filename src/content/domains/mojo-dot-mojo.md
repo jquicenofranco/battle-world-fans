@@ -17,7 +17,7 @@ fx: []
 clouds: 0
 lifeDensity: 0.2
 spoilers: false
-verified: false
+verified: true
 ---
 
 Bajo el suelo del centro de Battleworld hay un lugar que no aparece en los mapas de los barones: Mojo dot Mojo, un búnker convertido en estudio de televisión. Se entra por un montacargas industrial que baja durante un buen rato antes de abrirse a un vestíbulo lleno de pantallas encendidas.

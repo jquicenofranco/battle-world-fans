@@ -19,7 +19,7 @@ fx: []
 clouds: 0.8
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Llegar a la Inglaterra del Rey Jacobo es retroceder cuatro siglos. El barco atraca en un puerto de muelles de madera y almacenes de piedra, donde los pescadores remiendan redes y los mercaderes discuten precios a gritos. Más allá comienza una campiña de colinas suaves, setos, molinos y caminos embarrados que unen pueblos de casas con entramado de madera y tejados de paja.

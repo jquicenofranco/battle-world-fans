@@ -19,7 +19,7 @@ fx: []
 clouds: 0.3
 lifeDensity: 0.7
 spoilers: false
-verified: false
+verified: true
 ---
 
 Utopolis deslumbra antes de llegar. Sus murallas de mármol blanco reflejan el sol con tanta fuerza que los caravaneros se cubren los ojos en el último tramo del camino. Detrás de ellas se extiende una ciudad ordenada hasta la obsesión: avenidas rectas, plazas simétricas, columnatas impecables y jardines recortados con regla.

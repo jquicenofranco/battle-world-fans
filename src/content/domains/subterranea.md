@@ -20,7 +20,7 @@ fx: []
 clouds: 0
 lifeDensity: 0.3
 spoilers: false
-verified: false
+verified: true
 ---
 
 Bajo las raíces del Escudo se abre un mundo que no ve el sol. Subterranea es una red de cavernas tan grandes que caben en ellas aldeas enteras, unidas por túneles, puentes de roca y escaleras talladas a mano. El techo se pierde en la oscuridad y en algunos puntos gotea agua mineral que forma lagos quietos y transparentes.

@@ -19,7 +19,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.8
 spoilers: false
-verified: false
+verified: true
 ---
 
 The Regency es un Manhattan que funciona con una precisión casi perfecta, y justamente por eso inquieta. El viajero encuentra calles limpias, tráfico fluido, parques cuidados y edificios restaurados con esmero. Nada parece fuera de lugar, y pronto se entiende por qué: alguien lo está mirando todo.

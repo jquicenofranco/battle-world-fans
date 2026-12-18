@@ -18,7 +18,7 @@ fx:
 clouds: 0.9
 lifeDensity: 0.6
 spoilers: false
-verified: false
+verified: true
 ---
 
 Old Town parece una fotografía antigua que alguien hubiera dejado al sol demasiado tiempo. Todo tiene un tono sepia: las fachadas de ladrillo, los letreros pintados a mano, los adoquines mojados y hasta la luz de la tarde, que llega filtrada por una niebla que casi nunca se levanta.

@@ -19,7 +19,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0.5
 spoilers: false
-verified: false
+verified: true
 ---
 
 Arcadia es probablemente el lugar más luminoso de todo Battleworld. La isla emerge de un mar turquesa tan transparente que desde los muelles se ven los peces nadando entre las rocas, y casi nunca hay una nube que estropee el día.

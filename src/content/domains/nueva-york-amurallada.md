@@ -18,7 +18,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.5
 spoilers: false
-verified: false
+verified: true
 ---
 
 Esta ciudad parece normal hasta que uno tropieza con el muro. Una pared de hormigón gris, alta como un edificio de seis plantas, la recorre de punta a punta y la parte en dos mitades que se miran con desconfianza. A un lado y a otro hay rascacielos, avenidas con semáforos, cafeterías de esquina y parques con bancos de madera, pero nadie cruza sin papeles y sin una buena razón.

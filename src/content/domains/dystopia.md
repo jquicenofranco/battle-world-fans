@@ -19,7 +19,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Dystopia aparece en mitad del desierto como un mal presagio. A lo lejos parece una sierra de roca gris; al acercarse, el viajero descubre que esas crestas son edificios: bloques de hormigón enormes, sin adornos, apilados unos sobre otros en hileras que se pierden de vista. Muchos están partidos, con plantas enteras al aire y escaleras que terminan en el vacío. La arena del desierto entra por las calles y se acumula en dunas contra las fachadas.

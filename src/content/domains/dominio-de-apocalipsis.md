@@ -9,7 +9,7 @@ rulers:
 inhabitants:
   - Los Jinetes de Apocalipsis, señores de los reinos sometidos
   - Pueblos vasallos que trabajan para la élite
-originReality: Earth-295
+originReality: Earth-51518
 series:
   - Age of Apocalypse
 layer: superficie
@@ -20,7 +20,7 @@ fx: []
 clouds: 0.7
 lifeDensity: 0.5
 spoilers: false
-verified: false
+verified: true
 ---
 
 Quien cruza la frontera norte hacia este dominio nota primero el cambio de color: los campos pierden el verde y la tierra se vuelve ceniza, como si alguien hubiera apagado el paisaje. El cielo suele estar cubierto por un techo bajo de nubes plomizas, y el viento arrastra un polvo fino que se mete en la ropa y en los dientes.

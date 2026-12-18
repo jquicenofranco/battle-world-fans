@@ -18,7 +18,7 @@ fx:
 clouds: 0.4
 lifeDensity: 0.6
 spoilers: false
-verified: false
+verified: true
 ---
 
 Bug World no se construyó: creció. Sus torres son conos de una pasta parecida al papel y a la cera, moldeados capa a capa por miles de mandíbulas, y se levantan sobre una llanura cálida y húmeda donde la hierba llega a la cintura. De lejos, el horizonte parece un bosque de chimeneas de barro con la punta redondeada.

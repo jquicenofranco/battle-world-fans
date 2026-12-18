@@ -18,7 +18,7 @@ fx:
 clouds: 0.6
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Entre las tierras heladas y los desiertos del norte se abre una herida verde y humeante. El Valley of Flame es una cuenca volcánica tan profunda que conserva su propio clima: mientras arriba sopla un viento seco, abajo el aire es denso, caliente y tan húmedo que la ropa nunca termina de secarse.

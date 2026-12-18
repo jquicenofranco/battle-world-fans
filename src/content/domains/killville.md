@@ -4,8 +4,10 @@ name: Killville
 region: sur
 status: gobernado
 rulers:
+  - name: Karl Mordo
+    period: inicio
   - name: MODOK
-    period: toda
+    period: final
 inhabitants:
   - Supervivientes de un mundo donde MODOK acabó con todos los héroes
 series:
@@ -18,7 +20,7 @@ fx: []
 clouds: 0.7
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Killville es una ciudad que parece haber renunciado al color. Las fábricas se suceden una tras otra a lo largo de canales de agua oscura, y sus chimeneas expulsan un humo espeso que tiñe el cielo de un marrón sucio durante la mayor parte del año. Cuando sopla el viento del sur, el humo se aparta unas horas y los vecinos aprovechan para tender la ropa.
@@ -29,6 +31,6 @@ Lo que más impresiona al viajero es la ausencia de esperanza. Este es un mundo 
 
 ## Quién manda
 
-MODOK gobierna Killville sin rival. Sus órdenes se transmiten por altavoces instalados en cada esquina, y sus agentes controlan la producción de las fábricas y los movimientos de cada habitante.
+El barón Karl Mordo gobierna Killville con mano de hierro. Sus órdenes se transmiten por altavoces instalados en cada esquina, y sus agentes controlan la producción de las fábricas y los movimientos de cada habitante.
 
 Consejo: lleve un pañuelo para el humo, no se quede en la calle después de la sirena del toque de queda y no pregunte en voz alta por los héroes de antaño.

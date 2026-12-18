@@ -20,7 +20,7 @@ fx:
 clouds: 0.1
 lifeDensity: 0.2
 spoilers: false
-verified: false
+verified: true
 ---
 
 En el extremo norte de Battleworld, el suelo empieza a brillar. Greenland es una inmensidad de desierto y estepa donde la arena y la hierba rala desprenden un resplandor verdoso, débil a mediodía y sorprendentemente intenso al anochecer, cuando el horizonte entero parece iluminado desde abajo. El cielo casi nunca tiene nubes, así que el contraste entre el azul limpio y la tierra fosforescente resulta hipnótico.

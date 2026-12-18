@@ -18,7 +18,7 @@ fx: []
 clouds: 0.8
 lifeDensity: 0.9
 spoilers: false
-verified: false
+verified: true
 ---
 
 Technopolis no se visita: se atraviesa con cuidado. Desde las afueras el viajero ve una metrópolis cerrada sobre sí misma, con torres altísimas unidas entre sí por tubos de cristal y metal por los que circulan personas y mercancías. Entre las torres flota un humo amarillento que nunca termina de dispersarse y que vuelve opaco el sol.

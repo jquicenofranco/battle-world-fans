@@ -17,7 +17,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0.05
 spoilers: false
-verified: false
+verified: true
 ---
 
 Hay lugares que se describen por lo que contienen y otros por lo que les falta. Las Wastelands pertenecen al segundo tipo. Es un desierto tan extenso que los viajeros dejan de contar los días y empiezan a contar las cantimploras: llanuras de tierra cuarteada, mesetas rojizas en el horizonte y un cielo despejado, blanquecino, que no ofrece ni una nube a la que agradecer un rato de sombra.

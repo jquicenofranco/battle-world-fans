@@ -7,7 +7,7 @@ rulers: []
 inhabitants:
   - Centinelas mecánicos de Ultron
   - Ninguna población viva conocida
-originReality: Tierra-61112
+originReality: Tierra-21261
 series:
   - Age of Ultron
 layer: superficie
@@ -18,7 +18,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0
 spoilers: false
-verified: false
+verified: true
 ---
 
 Perfection es lo que queda de un mundo que una inteligencia artificial terminó de conquistar. No hay ruinas ni maleza: todo está limpio, recto y pulido. Las ciudades se levantan como bloques geométricos de metal plateado, cubos, prismas y torres de aristas exactas que reflejan el cielo como espejos.

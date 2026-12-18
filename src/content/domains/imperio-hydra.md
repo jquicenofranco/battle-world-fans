@@ -18,7 +18,7 @@ fx: []
 clouds: 0.5
 lifeDensity: 0.8
 spoilers: false
-verified: false
+verified: true
 ---
 
 El Imperio Hydra es una Nueva York que ha olvidado cómo era vivir sin uniforme. La ciudad sigue teniendo sus rascacielos, sus puentes y su río, pero todo ha sido reorganizado para servir a un único propósito: mostrar el poder del régimen.

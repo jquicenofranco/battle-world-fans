@@ -20,7 +20,7 @@ fx:
 clouds: 0.6
 lifeDensity: 0.95
 spoilers: false
-verified: false
+verified: true
 ---
 
 El dominio 2099 es una sola ciudad que crece hacia arriba porque ya no cabe hacia los lados. Nueva City se levanta en capas: torres de cientos de pisos unidas por pasarelas, plataformas comerciales colgadas a media altura y, muy abajo, unas calles a las que casi nunca llega la luz del sol.

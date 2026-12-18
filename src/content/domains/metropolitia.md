@@ -4,8 +4,10 @@ name: Metropolitia
 region: sur
 status: gobernado
 rulers:
+  - name: Barón Heinrich Zemo
+    period: inicio
   - name: Barón Helmut Zemo (Gorilla-Man)
-    period: toda
+    period: final
 inhabitants:
   - Trabajadores esclavizados de las fundiciones
   - Capataces y guardias del barón
@@ -20,7 +22,7 @@ fx:
 clouds: 0.6
 lifeDensity: 0.5
 spoilers: false
-verified: false
+verified: true
 ---
 
 Metropolitia es una ciudad que nunca se enfría. Sus barrios se ordenan alrededor de enormes fundiciones, naves de ladrillo ennegrecido con techos de chapa y chimeneas que superan en altura a cualquier torre. El humo sale día y noche y forma sobre la ciudad un techo pardo que tapa el sol durante buena parte del año.
@@ -31,6 +33,6 @@ Aquí se forjan las armas de buena parte de Battleworld. Martillos pilón, grúa
 
 ## El barón de la fragua
 
-El dominio responde al barón Helmut Zemo, que gobierna desde lo alto de la ciudad y vigila que el metal no deje de fluir. Sus capataces controlan los turnos, las raciones y los permisos para salir de los barrios obreros.
+El dominio responde al barón Heinrich Zemo, que gobierna desde lo alto de la ciudad y vigila que el metal no deje de fluir. Sus capataces controlan los turnos, las raciones y los permisos para salir de los barrios obreros.
 
 Consejo: lleve pañuelo para el humo y no se acerque a los canales sin guía.

@@ -19,7 +19,7 @@ fx:
 clouds: 0.9
 lifeDensity: 0.05
 spoilers: false
-verified: false
+verified: true
 ---
 
 Al sur del Escudo empiezan las Deadlands, y basta asomarse a la muralla para entender el nombre. Una niebla gris verdosa cubre la tierra casi siempre y deja ver solo siluetas: torres partidas, coches oxidados, árboles sin hojas. El cielo tiene un color enfermizo, entre amarillo y ceniza, y rara vez se abre lo suficiente para dejar pasar el sol.

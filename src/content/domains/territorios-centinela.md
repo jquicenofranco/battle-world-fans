@@ -20,7 +20,7 @@ fx: []
 clouds: 0.5
 lifeDensity: 0.6
 spoilers: false
-verified: false
+verified: true
 ---
 
 Los Territorios Centinela se presentan a sí mismos como los "Estados de Doom Unidos", y desde el primer puesto de control el viajero entiende que aquí la seguridad lo es todo. Antes de cruzar, cada visitante es escaneado, registrado y advertido sobre las zonas donde está prohibido entrar.

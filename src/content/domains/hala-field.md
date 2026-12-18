@@ -19,7 +19,7 @@ fx: []
 clouds: 0.3
 lifeDensity: 0.3
 spoilers: false
-verified: false
+verified: true
 ---
 
 Hala Field huele a gasolina de aviación, a café recién hecho y a hierba cortada. El dominio es, en esencia, un gran aeródromo de los años cuarenta rodeado de praderas llanas, perfectas para despegar y aterrizar con cualquier viento.

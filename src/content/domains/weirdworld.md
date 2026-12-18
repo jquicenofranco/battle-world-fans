@@ -19,7 +19,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.3
 spoilers: false
-verified: false
+verified: true
 ---
 
 Los pescadores de la costa oriental lo llaman simplemente "la isla de arriba". Weirdworld flota sobre el océano a una altura que marea, una masa de tierra suspendida en el aire cuyo borde se recorta contra las nubes. Desde el agua se ven sus cascadas: ríos enteros que llegan al filo de la isla y se precipitan al vacío, deshaciéndose en jirones de espuma mucho antes de tocar el mar. Cuando el sol las atraviesa, el cielo bajo la isla se llena de arcoíris.

@@ -4,10 +4,14 @@ name: Warzone
 region: centro
 status: gobernado
 rulers:
+  - name: Presidente Anthony Stark
+    period: inicio
+  - name: Steve Rogers (General America)
+    period: inicio
   - name: Jennifer Walters
-    period: toda
+    period: final
   - name: Peter Parker
-    period: toda
+    period: final
 inhabitants:
   - The Iron, la nación del este
   - The Blue, la nación del oeste
@@ -22,7 +26,7 @@ fx: []
 clouds: 0.5
 lifeDensity: 0.4
 spoilers: false
-verified: false
+verified: true
 ---
 
 Warzone es un dominio partido en dos por una guerra que nunca termina. Al este se extiende The Iron, una nación de fábricas, cuarteles y ciudades de hormigón donde las sirenas marcan el inicio y el final de cada turno. Al oeste está The Blue, más verde y dispersa, con pueblos fortificados, granjas protegidas por muros de sacos y puestos de vigilancia en cada colina.
@@ -33,6 +37,6 @@ La vida cotidiana se organiza alrededor del conflicto. Hay racionamiento, toques
 
 ## Quién manda
 
-Los registros señalan a Jennifer Walters y Peter Parker como las figuras que gobiernan el dominio, pero ninguna de las dos naciones parece dispuesta a ceder un metro de terreno.
+Al este manda el presidente Anthony Stark; al oeste, Steve Rogers, a quien llaman General America. Ninguna de las dos naciones parece dispuesta a ceder un metro de terreno.
 
 Consejo: elija un lado antes de entrar, porque los visados no sirven al otro lado de la frontera, y no se acerque nunca a The Divide de noche.

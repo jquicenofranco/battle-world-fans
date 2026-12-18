@@ -20,7 +20,7 @@ fx:
 clouds: 0.9
 lifeDensity: 0.05
 spoilers: false
-verified: false
+verified: true
 ---
 
 Ningún mapa la señala y casi ningún marinero la ha visto. La Isla oculta de Agamotto vive envuelta en una niebla espesa, de un blanco lechoso con destellos violáceos, que no se disipa ni con el viento más fuerte. Desde lejos solo se distingue un banco de bruma inmóvil sobre el agua; hay que acercarse hasta casi rozar la orilla para que, de pronto, la tierra aparezca como si alguien hubiera descorrido una cortina.

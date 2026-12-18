@@ -17,7 +17,7 @@ fx: []
 clouds: 0.1
 lifeDensity: 0.3
 spoilers: false
-verified: false
+verified: true
 ---
 
 Entre las nieblas de las Deadlands y las ciudades de metal de Perfection se esconde un cañón estrecho que pocos encuentran. Al fondo, protegido por paredes de roca rojiza de cientos de metros, está Salvation: un oasis con un manantial, un puñado de palmeras y huertos regados a mano.

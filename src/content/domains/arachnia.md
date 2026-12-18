@@ -16,7 +16,7 @@ fx: []
 clouds: 0.6
 lifeDensity: 0.8
 spoilers: false
-verified: false
+verified: true
 ---
 
 Arachnia es una ciudad que se disfruta mejor de noche, y es una suerte, porque la noche aquí parece durar más que en ningún otro sitio. Los rascacielos art déco se alzan escalonados hacia un cielo violeta, con coronas de acero, agujas afiladas y fachadas decoradas con relieves geométricos que la luz de las farolas recorta en sombras largas.

@@ -16,7 +16,7 @@ fx: []
 clouds: 0.4
 lifeDensity: 0.85
 spoilers: false
-verified: false
+verified: true
 ---
 
 Si el resto de Battleworld parece pintado al óleo, New Quack City está hecha con lápices de colores. La ciudad se extiende a la orilla de un lago tranquilo y, vista desde el agua, es un estallido de tonos vivos: fachadas amarillo limón, tejados rojo tomate, toldos a rayas, ventanas con marcos turquesa. Los edificios tienen proporciones ligeramente exageradas, con esquinas redondeadas y chimeneas torcidas, como si un dibujante los hubiera trazado deprisa y con buen humor.
