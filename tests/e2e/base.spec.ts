@@ -34,6 +34,29 @@ for (const path of PAGES) {
   });
 }
 
+// ADR 0007: solo corre con un build hecho con PUBLIC_GA_ID; sin él no hay aviso y se salta.
+test('C-049 Google Analytics solo tras aceptar el aviso', async ({ page }) => {
+  const google: string[] = [];
+  await page.route(/google/, (r) => {
+    google.push(r.request().url());
+    return r.abort(); // no enviar visitas de prueba a la propiedad real
+  });
+  await page.goto('/');
+  const aviso = page.getByRole('region', { name: 'Analítica' });
+  const shown = await aviso.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+  test.skip(!shown, 'build sin PUBLIC_GA_ID');
+  await page.waitForLoadState('networkidle');
+  expect(google).toEqual([]);
+  expect(await page.evaluate(() => document.cookie)).toBe('');
+  await aviso.getByRole('button', { name: 'Aceptar' }).click();
+  await expect
+    .poll(() => google.some((u) => u.includes('googletagmanager.com/gtag/js')))
+    .toBe(true);
+});
+
 test('AC-BASE-03 el globo persiste al navegar', async ({ page }) => {
   await page.goto('/');
   await hydrated(page);

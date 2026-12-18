@@ -8,8 +8,24 @@ import { DATA_SOURCES, LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../lib/site';
   <h1>Acerca de</h1>
   <p>
     Battleworld Atlas es un proyecto de fans: un globo interactivo y una guía de viaje imaginaria por
-    los dominios de Battleworld. No tiene anuncios, tienda ni donaciones, no usa cookies de rastreo y
-    no guarda datos personales.
+    los dominios de Battleworld. No tiene anuncios, tienda ni donaciones.
+  </p>
+
+  <h2 id="privacidad">Privacidad y estadísticas</h2>
+  <p>
+    Para saber cuánta gente visita el atlas y desde qué países usamos Google Analytics, solo si lo
+    aceptas en el aviso que aparece en tu primera visita. Si lo rechazas o no eliges, no se carga
+    nada de Google ni se crea ninguna cookie.
+  </p>
+  <p>
+    Si aceptas, Google Analytics guarda cookies (<code>_ga</code>) y registra qué páginas ves, tu
+    país y ciudad aproximados, tu navegador y tu dispositivo. Google trata esos datos según su{' '}
+    <a href="https://policies.google.com/privacy" rel="external noopener">política de privacidad</a>;
+    los informes se conservan 2 meses. El sitio no tiene cuentas ni formularios y no recoge nombres
+    ni correos.
+  </p>
+  <p>
+    <button type="button" class="eleccion" onclick="localStorage.removeItem('bw-analitica');for(const c of document.cookie.split('; ')){const n=c.split('=')[0];if(n.startsWith('_ga'))for(const d of ['','; domain='+location.hostname])document.cookie=n+'=; Max-Age=0; path=/'+d}location.reload()">Cambiar mi elección</button>
   </p>
 
   <h2>Fuentes</h2>
@@ -49,3 +65,15 @@ import { DATA_SOURCES, LEGAL_NOTICE, TAKEDOWN_EMAIL } from '../lib/site';
     señalado de forma preventiva.
   </p>
 </AtlasLayout>
+
+<style>
+  .eleccion {
+    font: inherit;
+    color: var(--fg);
+    background: rgb(0 0 0 / 30%);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    cursor: pointer;
+  }
+</style>

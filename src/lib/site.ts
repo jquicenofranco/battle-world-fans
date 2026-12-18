@@ -12,6 +12,9 @@ export const TAKEDOWN_EMAIL = 'juan_camilo_quiceno@hotmail.com';
 /** Servidor de teselas: el contenedor `tiles` en desarrollo (ADR 0003). */
 export const TILES_URL: string = import.meta.env?.PUBLIC_TILES_URL ?? 'http://localhost:8090'; // env ausente fuera de Vite (Playwright)
 
+/** ID de medición de Google Analytics (ADR 0007). Vacío en local y en las pruebas: sin aviso ni GA. */
+export const GA_ID: string = import.meta.env?.PUBLIC_GA_ID ?? '';
+
 /** Ruta base: vacía en local, «/battle-world-fans» en GitHub Pages (BASE_PATH al compilar). */
 export const BASE: string = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
 /** Enlace interno con la ruta base delante. */

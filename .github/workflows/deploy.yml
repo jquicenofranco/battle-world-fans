@@ -19,6 +19,8 @@ env:
   SITE_URL: https://jquicenofranco.github.io
   PUBLIC_TILES_URL: /battle-world-fans/tiles
   TILES_RELEASE: teselas-v1
+  # Google Analytics, solo tras el consentimiento del visitante (ADR 0007).
+  PUBLIC_GA_ID: G-8PQF7Q3PX1
 
 jobs:
   build:

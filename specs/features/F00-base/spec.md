@@ -23,7 +23,7 @@ Motor 3D (F01), contenido real (F04). **CI y publicación**: fuera del plan por 
 - **BASE-016** `pnpm verify` DEBE ejecutarse en el host, incluidos los navegadores de Playwright (`pnpm exec playwright install`). El sitio y el globo se prueban en navegadores del host porque la GPU no llega a los contenedores.
 - **BASE-017** El README DEBE documentar la instalación desde cero (Node LTS, pnpm, navegadores de Playwright, Docker Desktop) y las imágenes de Docker DEBEN fijarse por versión y digest.
 - **BASE-009** SI el JS inicial supera 450 KB gzip, ENTONCES `pnpm size` DEBE fallar (NFR-006).
-- **BASE-010** El sitio NO DEBE emitir cookies ni peticiones a orígenes distintos del propio (C-020, C-021).
+- **BASE-010** El sitio NO DEBE emitir cookies ni peticiones a orígenes distintos del propio, salvo Google Analytics después de que el visitante lo acepte (C-020, C-021, C-049).
 - **BASE-011** DEBEN existir `docs/adr/0001-*.md`, `docs/ASSETS.md`, `docs/ASSETS-PENDIENTES.md`, `docs/PERFORMANCE.md` (plantilla) y `README.md` con instrucciones de desarrollo.
 - **BASE-012** La fuente tipográfica DEBE autoalojarse (sin Google Fonts), tener licencia OFL y no imitar la tipografía de títulos de Marvel (C-015).
 - **BASE-013** SI una dependencia (directa o transitiva) tiene licencia fuera de la allowlist de ADR 0001, ENTONCES `pnpm licenses:check` y `pnpm verify` DEBEN fallar indicando paquete y licencia (C-040, C-043).
@@ -37,7 +37,7 @@ Motor 3D (F01), contenido real (F04). **CI y publicación**: fuera del plan por 
 | AC-BASE-01 | Dado un clon limpio, cuando ejecuto `pnpm i && pnpm build`, entonces termina sin errores ni warnings de tipos                                                                                                                     | verify |
 | AC-BASE-02 | Dado cualquier página, cuando la cargo, entonces el pie contiene el texto literal de C-016                                                                                                                                        | e2e    |
 | AC-BASE-03 | Dado `/`, cuando navego a `/dominios/prueba` por enlace, entonces el elemento del globo es el mismo nodo DOM (marcador `data-mount-id` inalterado)                                                                                | e2e    |
-| AC-BASE-04 | Dado cualquier página, cuando registro todas las peticiones de red, entonces todas son same-origin y `document.cookie === ''`                                                                                                     | e2e    |
+| AC-BASE-04 | Dado cualquier página sin haber aceptado la analítica, cuando registro todas las peticiones de red, entonces todas son same-origin y `document.cookie === ''`                                                                     | e2e    |
 | AC-BASE-05 | Dado un clon limpio, `pnpm verify` ejecuta check, licenses:check, test, build, size y e2e, y falla si alguno falla                                                                                                                | local  |
 | AC-BASE-06 | Dado un clon limpio, `pnpm i && pnpm dev` deja el sitio en `http://localhost:4321` y un cambio en un `.astro` se refleja sin reiniciar; `docker compose up -d tiles` responde 206 a una petición Range sobre un archivo de prueba | manual |
 | AC-BASE-07 | Dado `/acerca`, entonces contiene un enlace `mailto:juan_camilo_quiceno@hotmail.com`                                                                                                                                              | e2e    |

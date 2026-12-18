@@ -14,6 +14,11 @@ export const UI = {
     otherLang: 'English',
     panelToggle: 'Ocultar / mostrar',
     ogLocale: 'es_ES',
+    consent:
+      '¿Nos dejas contar tu visita con Google Analytics? Usa cookies y solo lo activamos si aceptas.',
+    consentAccept: 'Aceptar',
+    consentReject: 'Rechazar',
+    consentMore: 'Más información',
   },
   en: {
     skip: 'Skip to content',
@@ -24,6 +29,11 @@ export const UI = {
     otherLang: 'Español',
     panelToggle: 'Hide / show',
     ogLocale: 'en_US',
+    consent:
+      'May we count your visit with Google Analytics? It uses cookies and only runs if you accept.',
+    consentAccept: 'Accept',
+    consentReject: 'Decline',
+    consentMore: 'Learn more',
   },
 } as const satisfies Record<Locale, Record<string, string>>;
 

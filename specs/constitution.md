@@ -27,8 +27,8 @@ Reglas no negociables. Una spec, tarea o PR que contradiga alguna se rechaza; ca
 
 ## 3. Arquitectura y privacidad
 
-- **C-020** Sin backend: sitio 100 % estático. Sin base de datos, cuentas, formularios, cookies de rastreo ni analítica con datos personales. Analítica futura solo sin cookies y agregada.
-- **C-021** En tiempo de ejecución, la única dependencia de red externa permitida es el hosting de tiles propio del proyecto (en local, el contenedor `tiles`; al publicar, Backblaze B2). Nada de tokens de Cesium ion, Google, Mapbox, CDNs de fuentes, etc. Todo se autoaloja.
+- **C-020** Sin backend: sitio 100 % estático. Sin base de datos, cuentas ni formularios. Sin cookies ni analítica salvo la excepción C-049, que solo se activa con consentimiento previo del visitante.
+- **C-021** En tiempo de ejecución, la única dependencia de red externa permitida es el hosting de tiles propio del proyecto (en local, el contenedor `tiles`; al publicar, Backblaze B2), más Google Analytics tras consentimiento (C-049). Nada de tokens de Cesium ion, Mapbox, CDNs de fuentes, etc. Todo lo demás se autoaloja.
 - **C-022** `localStorage` solo guarda preferencias no personales (intro vista, capas, calidad, modo spoiler).
 - **C-023** El motor 3D es un módulo TS puro (`src/engine/`), sin imports de Astro ni Svelte. La UI habla con él solo vía nanostores y la API pública de `Globe`.
 - **C-024** El contenido es HTML navegable sin 3D: el globo es mejora progresiva, nunca requisito.
@@ -53,12 +53,13 @@ Reglas no negociables. Una spec, tarea o PR que contradiga alguna se rechaza; ca
 - **C-047 Licencia del proyecto**: código bajo **AGPL-3.0-or-later**; textos y arte originales bajo **CC BY-SA 4.0**. Los nombres, personajes y conceptos de Marvel/Disney no se licencian (no son nuestros) y así lo dice el `LICENSE`. La allowlist de dependencias (C-043) DEBE contener solo licencias compatibles con GPLv3 (MIT, BSD, ISC, Apache-2.0, MPL-2.0, LGPL-3.0, GPL-3.0, AGPL-3.0, OFL para fuentes); se excluyen GPL-2.0-only y CDDL.
 - **C-048 Fuente citada**: la fuente de los datos de dominios y personajes es **Wikipedia** (artículo «Battleworld», CC BY-SA 4.0). DEBE citarse con enlace en cada ficha de dominio y de personaje y en «Acerca de» (`src/lib/site.ts → DATA_SOURCES`). Los textos siguen siendo originales (C-014).
 - **C-046 Excepción Higgsfield** (IA generativa propietaria, autorizada por el propietario del proyecto): solo para assets de producción listados en `reference/higgsfield.md`, cuando mejoren de forma visible el resultado y no exista alternativa libre razonable en tiempo. Reglas: presupuesto de créditos aprobado antes de gastar, prompt revisado antes de generar, sin nombres de personajes, marcas ni obras de Marvel en los prompts, y cada salida revisada contra §2 y registrada (prompt, modelo, fecha, coste, términos de uso) en `docs/ASSETS.md`. Nunca en runtime.
+- **C-049 Excepción Google Analytics** (servicio propietario, autorizado por el propietario del proyecto el 2026-12-18, ADR 0007): solo para contar visitas y su país. Reglas: no se carga nada de Google hasta que el visitante pulsa «Aceptar» en el aviso; «Rechazar» tiene el mismo peso visual; la elección se puede cambiar en «Acerca de»; sin Google Signals, sin publicidad y retención de 2 meses; sin plan de pago. «Acerca de» explica qué se recoge.
 
 ## 6. Definición de terminado (proyecto)
 
 - [ ] Ningún logo, emblema, viñeta, portada ni arte oficial en repo ni sitio (auditoría de `public/` y `pipeline/` antes de cada deploy).
 - [ ] Aviso legal en todas las páginas y contacto de retiro.
-- [ ] Sin backend, sin cookies de rastreo, sin peticiones a terceros en runtime (verificado por test e2e de red).
+- [ ] Sin backend; sin cookies ni peticiones a terceros en runtime antes del consentimiento de analítica (C-049, verificado por test e2e de red).
 - [ ] Todos los textos de dominios originales y con `verified: true`.
 - [ ] NFR cumplidos y documentados en `docs/PERFORMANCE.md`.
 - [ ] Auditoría de licencias verde: dependencias, herramientas y assets libres (C-040..C-044); assets de Higgsfield registrados (C-046).

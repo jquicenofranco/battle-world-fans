@@ -5,6 +5,7 @@ import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal
 import '../styles/global.css';
 import { getCollection } from 'astro:content';
 import { ClientRouter } from 'astro:transitions';
+import Consent from '../components/Consent.svelte';
 import GlobeApp from '../components/GlobeApp.svelte';
 import Help from '../components/Help.svelte';
 import Layers from '../components/Layers.svelte';
@@ -12,7 +13,7 @@ import Search from '../components/Search.svelte';
 import Tour from '../components/Tour.svelte';
 import { domainInfos } from '../lib/domains';
 import { type Locale, TRANSLATED, UI } from '../lib/i18n';
-import { href, LEGAL_NOTICE, SITE_NAME, stripBase, TILES_URL } from '../lib/site';
+import { GA_ID, href, LEGAL_NOTICE, SITE_NAME, stripBase, TILES_URL } from '../lib/site';
 
 interface Props {
   title: string;
@@ -128,5 +129,16 @@ const searchItems = [
     <footer class="legal">
       <p lang="es">{LEGAL_NOTICE}</p>
     </footer>
+    {GA_ID && (
+      <Consent
+        client:idle
+        gaId={GA_ID}
+        text={t.consent}
+        accept={t.consentAccept}
+        reject={t.consentReject}
+        more={t.consentMore}
+        moreHref={href('/acerca#privacidad')}
+      />
+    )}
   </body>
 </html>
