@@ -41,7 +41,7 @@ import { Atmosphere } from './layers/atmosphere';
 import { Borders, type DomainFeature, findDomain } from './layers/borders';
 import { Cities } from './layers/cities';
 import { Effects } from './layers/effects';
-import { addGroundDetail } from './layers/groundDetail';
+import { addGroundDetail, loadSuelos } from './layers/groundDetail';
 import { Labels } from './layers/labels';
 import { Landmarks } from './layers/landmarks';
 import { Life } from './layers/life';
@@ -147,6 +147,9 @@ export class Globe {
   private autoQuality: boolean;
   private tmpM = new Matrix4();
   private tmpV = new Vector3();
+  private tmpS = new Vector3();
+  private ghost: PerspectiveCamera | null = null;
+  private ghostTimer = 0;
   private onResize = () => this.resize();
   private idleSince = performance.now();
   /** Hora en el meridiano 0; el sol da la vuelta en 10 min a velocidad 1 (ATM-012). */
@@ -172,6 +175,7 @@ export class Globe {
       logarithmicDepthBuffer: true,
       powerPreference: 'high-performance',
     });
+    this.renderer.info.autoReset = false; // se reinicia a mano antes de cada dibujado (ver loop)
     this.renderer.toneMapping = ACESFilmicToneMapping; // AgX desaturaba demasiado el placeholder
     this.renderer.toneMappingExposure = 1.1;
     this.camera = new PerspectiveCamera(50, 1, 1, 1e9);
@@ -199,8 +203,10 @@ export class Globe {
     this.tiles.processNodeQueue.maxJobs = 8;
     // El mínimo debe ir por debajo del máximo: con el de fábrica (0,3 GiB) el caché se llenaba
     // sin poder vaciarse y el relieve dejaba de cargar detalle tras unos minutos de exploración.
-    this.tiles.lruCache.minBytesSize = 0.15 * 2 ** 30;
-    this.tiles.lruCache.maxBytesSize = 0.25 * 2 ** 30;
+    // En táctiles, menos: la memoria de GPU de un móvil es la que más aprieta (estimado, NFR-008).
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    this.tiles.lruCache.minBytesSize = (mobile ? 0.1 : 0.15) * 2 ** 30;
+    this.tiles.lruCache.maxBytesSize = (mobile ? 0.16 : 0.25) * 2 ** 30;
     this.scene.add(this.tiles.group);
     // MUN-011: detalle de suelo procedural al acercarse
     this.tiles.addEventListener('load-model', (e) => {
@@ -347,7 +353,7 @@ export class Globe {
   }
 
   // ——— cámara ———
-  private setView(v: CameraView) {
+  private setView(v: CameraView, cam = this.camera) {
     const e = this.tiles.ellipsoid;
     e.getObjectFrame(
       v.lat * DEG,
@@ -359,8 +365,8 @@ export class Globe {
       this.tmpM,
       CAMERA_FRAME,
     );
-    this.tmpM.decompose(this.camera.position, this.camera.quaternion, new Vector3());
-    this.camera.updateMatrixWorld();
+    this.tmpM.decompose(cam.position, cam.quaternion, this.tmpS);
+    cam.updateMatrixWorld();
   }
 
   getView(): CameraView {
@@ -444,7 +450,7 @@ export class Globe {
       c.style.opacity = '0';
       return new Promise((res) =>
         setTimeout(() => {
-          this.setView(to);
+          this.jumpTo(to);
           c.style.opacity = '1';
           this.opts.onFlightEnd?.(to);
           res('done');
@@ -454,7 +460,7 @@ export class Globe {
     const from = this.getView();
     const plan = planFlight(from, to, this.camera.fov);
     const duration = o.duration ?? plan.duration;
-    this.preload(to);
+    if (duration > 600) this.preload(to); // los pasos de teclado (350 ms) no la necesitan
     return new Promise((resolve) => {
       const start = performance.now();
       let slow = 0;
@@ -462,7 +468,9 @@ export class Globe {
       const step = () => {
         let t = (performance.now() - start) / (duration + slow);
         // CAM-024: si al 85 % el destino no ha cargado, alargar el tramo final (máx. +1,5 s)
-        if (t > 0.85 && slow < 1500 && stats(this.tiles).downloading > 0) {
+        // (la red de este plugin ocurre dentro de «parsing»: downloading vale casi siempre 0)
+        const st = stats(this.tiles);
+        if (t > 0.85 && slow < 1500 && st.downloading + st.parsing > 0) {
           slow += 16;
           t = (performance.now() - start) / (duration + slow);
         }
@@ -488,18 +496,15 @@ export class Globe {
 
   /** CAM-023: pide los tiles del destino antes de llegar (cámara fantasma). */
   private preload(to: CameraView) {
-    const ghost = this.camera.clone();
-    const saved = this.camera.matrixWorld.clone();
-    this.setView(to);
-    ghost.position.copy(this.camera.position);
-    ghost.quaternion.copy(this.camera.quaternion);
-    ghost.updateMatrixWorld();
-    this.camera.matrixWorld.copy(saved);
-    this.camera.matrixWorld.decompose(this.camera.position, this.camera.quaternion, new Vector3());
-    this.camera.updateMatrixWorld();
-    this.tiles.setCamera(ghost);
+    // una sola cámara fantasma: con una flecha pulsada se acumulaban decenas (una por vuelo, 4 s cada una)
+    this.ghost ??= this.camera.clone();
+    const ghost = this.ghost;
+    ghost.copy(this.camera);
+    this.setView(to, ghost);
+    this.tiles.setCamera(ghost); // no la duplica si ya estaba
     this.tiles.setResolutionFromRenderer(ghost, this.renderer);
-    setTimeout(() => this.tiles.deleteCamera(ghost), 4000);
+    clearTimeout(this.ghostTimer);
+    this.ghostTimer = window.setTimeout(() => this.tiles.deleteCamera(ghost), 4000);
   }
 
   /** ATM-012: fija la hora (0–24) y la velocidad del ciclo (0 = pausa). */
@@ -541,7 +546,7 @@ export class Globe {
   setLayer(id: LayerId, visible: boolean) {
     if (id === 'fronteras') this.borders?.setVisible(visible);
     if (id === 'etiquetas') this.labels.setVisible(visible);
-    if (id === 'nubes') this.atmosphere.clouds.visible = visible;
+    if (id === 'nubes') this.atmosphere.layerOn = visible;
     if (id === 'vida') {
       this.life.setVisible(visible);
       this.effects.setVisible(visible);
@@ -558,7 +563,7 @@ export class Globe {
   private applyQuality(q: Exclude<Quality, 'auto'>) {
     this.quality = q;
     this.tiles.errorTarget = QUALITY[q].errorTarget;
-    this.atmosphere.clouds.visible = q === 'alto' || q === 'medio';
+    this.atmosphere.qualityOn = q === 'alto' || q === 'medio';
     const density = q === 'alto' ? 1 : q === 'medio' ? 0.6 : q === 'bajo' ? 0.3 : 0.15;
     this.life.setDensity(density);
     this.effects.setDensity(density);
@@ -699,6 +704,7 @@ export class Globe {
     const pxPerRad = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * DEG) / 2));
     this.effects.update(t, v.alt, pxPerRad);
     this.landmarks.update(this.camera.position);
+    loadSuelos(this.camera.position);
     this.cities.update(this.camera, this.terrainVersion);
     this.sightings.update(this.camera, dt, this.opts.canvas);
     this.borders?.update(v.alt);
@@ -713,6 +719,7 @@ export class Globe {
     // Perfil mínimo: siempre a 30 FPS como mucho, para no bloquear la página en equipos sin GPU.
     if ((!still && this.quality !== 'minimo') || due) {
       this.lastRender = now0;
+      this.renderer.info.reset(); // a mano: con postprocesado el último pase (1 triángulo) pisaba la cuenta
       if (this.post) this.composer.render(dt);
       else this.renderer.render(this.scene, this.camera);
     }

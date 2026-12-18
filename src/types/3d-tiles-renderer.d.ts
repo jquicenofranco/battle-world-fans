@@ -18,5 +18,6 @@ declare module '3d-tiles-renderer/plugins' {
     });
     heightScale: number;
     loadRootTileset(): Promise<unknown>;
+    createChild(x: number, y: number, level: number): object | null;
   }
 }

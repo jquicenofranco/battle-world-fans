@@ -200,6 +200,47 @@ export const CITIES: City[] = [
   }),
 ];
 
+// Mismos valores que LEVELS y CITY_LEVELS de pipeline/world/detail.py: [nivel, semiancho en grados].
+const DOOM_LEVELS = [
+  [14, 0.75],
+  [13, 1.5],
+  [12, 3],
+  [11, 5],
+] as const;
+const CITY_LEVELS = [
+  [12, 1],
+  [11, 1.5],
+] as const;
+/** La malla de 64 segmentos agota el relieve (z6, 256 muestras) dos niveles más abajo. */
+const GEOMETRY_MAX = 8;
+/** Nivel más profundo con imagen propia bajo la tesela (x, y, z); fuera de las zonas de detalle,
+ *  el último en que la malla aún gana relieve. Más abajo solo habría recortes de la misma imagen. */
+export function deepestImagery(x: number, y: number, z: number) {
+  const n = 2 ** z;
+  const lat = (row: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * row) / n))) / DEG;
+  const w = (x / n) * 360 - 180;
+  const e = ((x + 1) / n) * 360 - 180;
+  const north = lat(y);
+  const south = lat(y + 1);
+  let best = GEOMETRY_MAX;
+  for (const c of CITIES) {
+    const k = c.doom ? 1 : 1 / Math.cos(c.lat * DEG); // detail.py: las ciudades miden en grados «de suelo»
+    for (const [level, half] of c.doom ? DOOM_LEVELS : CITY_LEVELS) {
+      if (level <= best) break;
+      if (
+        w <= c.lon + half * k &&
+        e >= c.lon - half * k &&
+        south <= c.lat + half &&
+        north >= c.lat - half
+      ) {
+        best = level;
+        break;
+      }
+    }
+  }
+  return best;
+}
+
 export const hash2 = (a: number, b: number) => {
   const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return h - Math.floor(h);

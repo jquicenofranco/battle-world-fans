@@ -3,6 +3,7 @@
 import { TerrariumMeshPlugin, XYZTilesOverlay } from '3d-tiles-renderer/plugins';
 import type { PMTiles } from 'pmtiles';
 import { SRGBColorSpace, Texture } from 'three';
+import { deepestImagery } from './layers/cities';
 
 const ZXY = /\/(\d+)\/(\d+)\/(\d+)(\.\w+)?$/;
 
@@ -28,6 +29,26 @@ export function pmImageryOverlay(archives: PMTiles[], levels: number, baseMaxZoo
   const overlay = new XYZTilesOverlay({ url: 'pm://imagery/{z}/{x}/{y}.webp', levels });
   const base = archives[archives.length - 1] as PMTiles;
   const source = (overlay as unknown as { imageSource: TileSource }).imageSource;
+  // Bytes de las ancestras recién usadas: varias hijas recortan la misma, PMTiles no guarda datos
+  // de tesela y en Chrome/Windows pide sin caché HTTP. Medido: 88 descargas para 8 teselas distintas.
+  const recent = new Map<string, Promise<ArrayBuffer | undefined>>();
+  const shared = (a: PMTiles, i: number, z: number, x: number, y: number) => {
+    const k = `${i}/${z}/${x}/${y}`;
+    let p = recent.get(k);
+    if (p)
+      recent.delete(k); // reinsertar = más reciente
+    else
+      p = a.getZxy(z, x, y).then(
+        (t) => t?.data,
+        (e) => {
+          recent.delete(k);
+          throw e;
+        },
+      );
+    recent.set(k, p);
+    if (recent.size > 64) recent.delete(recent.keys().next().value as string);
+    return p;
+  };
   source.fetchItem = async ([x, y, z], signal) => {
     for (const a of archives) {
       const t = await a.getZxy(z, x, y, signal);
@@ -35,19 +56,20 @@ export function pmImageryOverlay(archives: PMTiles[], levels: number, baseMaxZoo
     }
     // Ancestro más cercano: primero en el archivo de detalle (zonas de alto detalle), luego la base.
     let dz = 1;
-    let t: Awaited<ReturnType<PMTiles['getZxy']>>;
+    let data: ArrayBuffer | undefined;
     if (archives.length > 1)
-      for (; z - dz > baseMaxZoom && !t; dz++)
-        t = await archives[0]?.getZxy(z - dz, x >> dz, y >> dz, signal);
-    if (t) dz--;
+      for (; z - dz > baseMaxZoom && !data; dz++)
+        data = await shared(archives[0] as PMTiles, 0, z - dz, x >> dz, y >> dz);
+    if (data) dz--;
     else {
       dz = Math.max(z - baseMaxZoom, 1);
-      t = await base.getZxy(z - dz, x >> dz, y >> dz, signal);
+      data = await shared(base, archives.length - 1, z - dz, x >> dz, y >> dz);
     }
-    if (!t) throw new Error(`Tesela ausente: ${z}/${x}/${y}`);
+    signal?.throwIfAborted(); // la descarga compartida no lleva la señal de una sola tesela
+    if (!data) throw new Error(`Tesela ausente: ${z}/${x}/${y}`);
     const n = 2 ** dz;
     const s = 256 / n;
-    const bmp = await createImageBitmap(new Blob([t.data]), (x % n) * s, (y % n) * s, s, s, {
+    const bmp = await createImageBitmap(new Blob([data]), (x % n) * s, (y % n) * s, s, s, {
       ...BITMAP,
       resizeWidth: 256,
       resizeHeight: 256,
@@ -80,6 +102,14 @@ export class PMTerrainPlugin extends TerrariumMeshPlugin {
     options: ConstructorParameters<typeof TerrariumMeshPlugin>[0],
   ) {
     super({ ...options, url: 'pm://terrain/{z}/{x}/{y}.png' });
+  }
+
+  // Hoja donde se acaba la imagen: por debajo solo habría recortes ampliados de la misma tesela
+  // (medido: 31 teselas visibles de 8 niveles para pintar una sola imagen z7). expandChildren()
+  // crea las 4 hijas a la vez; la decisión depende solo de la madre.
+  override createChild(x: number, y: number, level: number) {
+    if (level > 0 && level > deepestImagery(x >> 1, y >> 1, level - 1)) return null;
+    return super.createChild(x, y, level);
   }
 
   override async loadRootTileset() {

@@ -71,6 +71,9 @@ function cloudTexture() {
 
 export class Atmosphere {
   readonly clouds: Mesh;
+  /** Nubes: capa del usuario y perfil de calidad (las dos deben estar encendidas). */
+  layerOn = true;
+  qualityOn = true;
   private halo: Mesh;
   private stars: Points;
   private knowhere: Mesh;
@@ -203,7 +206,8 @@ export class Atmosphere {
     this.clouds.rotation.y = t * 0.0015;
     // Nubes: se desvanecen al bajar (ATM-012) para no tapar las ciudades.
     this.cloudMat.opacity = 0.6 * Math.min(1, Math.max(0, (alt - 40_000) / 400_000));
-    this.clouds.visible = this.clouds.visible && true;
+    // la capa del usuario y la calidad automática no se pisan; a opacidad 0 no se dibuja
+    this.clouds.visible = this.layerOn && this.qualityOn && this.cloudMat.opacity > 0.005;
     // Knowhere orbita despacio a ~4 radios.
     const a = t * 0.01 + 1.2;
     this.knowhere.position.set(Math.cos(a) * R * 4.2, Math.sin(a) * R * 4.2, R * 1.1);

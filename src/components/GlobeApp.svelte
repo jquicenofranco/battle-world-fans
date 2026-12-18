@@ -43,6 +43,8 @@ let sightMark: HTMLDivElement;
 let sight = $state<Sight | null>(null);
 let clock: SightClock | undefined;
 let lastTick = 0;
+let lastHash = '';
+let hashTimer: ReturnType<typeof setTimeout> | undefined;
 const reduced =
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -161,10 +163,19 @@ onMount(() => {
         places,
         reducedMotion: reduced,
         allowSoftware: localStorage.getItem('bw-3d') === '1' || params.get('3d') === 'forzar',
-        quality: (params.get('calidad') as 'alto' | 'medio' | 'bajo' | 'minimo' | null) ?? 'auto',
+        quality:
+          (['alto', 'medio', 'bajo', 'minimo'] as const).find((q) => q === params.get('calidad')) ??
+          'auto',
         onCamera: (v) => {
           camera.set(v);
-          history.replaceState(history.state, '', formatHash(v));
+          // El hash se escribe al parar: WebKit limita replaceState (~100 cada 30 s) y cada cambio
+          // del historial despierta a quien lo escuche.
+          const h = formatHash(v);
+          if (h !== lastHash) {
+            lastHash = h;
+            clearTimeout(hashTimer);
+            hashTimer = setTimeout(() => history.replaceState(history.state, '', h), 250);
+          }
           tickSights();
         },
         onFlightEnd: (v) => history.replaceState(history.state, '', formatHash(v)),
@@ -217,6 +228,10 @@ onMount(() => {
     for (const ev of WAKE) addEventListener(ev, go, { passive: true });
     waiting = true;
     lazyTimer = setTimeout(go, 8000);
+    // El módulo del motor se baja en reposo: al primer toque ya está en memoria (lo iba a bajar igual a los 8 s).
+    (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500)))(
+      () => void import('../engine/Globe').catch(() => {}),
+    );
   } else start();
   enable3d = () => {
     localStorage.setItem('bw-3d', '1');
@@ -245,6 +260,7 @@ onMount(() => {
   return () => {
     disposed = true;
     clearTimeout(lazyTimer);
+    clearTimeout(hashTimer);
     for (const ev of WAKE) removeEventListener(ev, go);
     document.removeEventListener('astro:page-load', onPage);
     removeEventListener('popstate', onPop);

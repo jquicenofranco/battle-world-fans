@@ -13,6 +13,7 @@ import {
   Vector3,
 } from 'three';
 import { href } from '../../lib/site';
+import { R } from '../camera/math';
 import { ecef } from './life';
 
 // VID-022: desaturación local de Deadlands (centro y radio de src/data/layout.json), visible a cualquier altura.
@@ -22,7 +23,7 @@ const DEAD = ecef(-61, -22)
 const cosDeg = (d: number) => Math.cos((d * Math.PI) / 180).toFixed(5);
 
 // MUN-011/H2: suelos tileables de Higgsfield por dominio (centro y radio de src/data/layout.json), en
-// un plano tangente al centro. Cada textura se descarga la primera vez que se carga una tesela.
+// un plano tangente al centro. Cada textura se descarga al acercarse a su dominio (loadSuelos).
 const SUELOS = [
   { file: 'gamma', lat: 64, lon: -50, r: 10 }, // Greenland
   { file: 'perfection', lat: -60, lon: 42, r: 9 },
@@ -44,10 +45,15 @@ for (const d of SUELOS) {
   uniforms[`bwSuelo${d.i}`] = { value: null };
   uniforms[`bwSueloOn${d.i}`] = { value: 0 };
 }
-function loadSuelos() {
+/** Bajo demanda: el shader solo las usa cerca del suelo y dentro de su dominio (−337 KB al arrancar).
+ *  Se llama cada frame (sale en la primera comparación casi siempre). */
+export function loadSuelos(cam: Vector3) {
+  const len = cam.length();
+  if (len - R > 60_000) return;
   for (const d of SUELOS) {
     const slot = uniforms[`bwSuelo${d.i}`];
     if (!slot || slot.value) continue;
+    if (cam.dot(d.n) / len < Math.cos(((d.r + 2) * Math.PI) / 180)) continue; // lejos del dominio
     const t = new TextureLoader().load(href(`/textures/suelo-${d.file}.webp`), () => {
       const on = uniforms[`bwSueloOn${d.i}`];
       if (on) on.value = 1;
@@ -128,7 +134,6 @@ function patch(m: Material) {
 
 /** Aplica el detalle a las mallas de una tesela recién cargada. */
 export function addGroundDetail(scene: Object3D) {
-  loadSuelos();
   scene.traverse((o) => {
     const mat = (o as Object3D & { material?: Material | Material[] }).material;
     if (!mat) return;

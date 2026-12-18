@@ -109,7 +109,7 @@ Avistamientos (capa `avistamientos` de `$layers`): el cuándo y el quién viven 
 ## 4. Reglas de arquitectura
 
 - **ARQ-01 Globo persistente**: `AtlasLayout.astro` monta el canvas una vez con `transition:persist`; navegar entre páginas no reinicia el motor.
-- **ARQ-02 URL = fuente de verdad**: ruta → selección (`/dominios/doomstadt`); hash → cámara (`#lat,lon,alt,heading,pitch`, 4 decimales en lat/lon, alt en m enteros, ángulos 1 decimal). El hash se actualiza con `replaceState` mientras la cámara se mueve y con `pushState` al terminar un flyTo, para que "Atrás" funcione.
+- **ARQ-02 URL = fuente de verdad**: ruta → selección (`/dominios/doomstadt`); hash → cámara (`#lat,lon,alt,heading,pitch`, 4 decimales en lat/lon, alt en m enteros, ángulos 1 decimal). El hash se actualiza con `replaceState` cuando la cámara se detiene (250 ms sin cambios: WebKit limita las llamadas) y con `pushState` al terminar un flyTo, para que "Atrás" funcione.
 - **ARQ-03 Carga diferida**: el HTML con contenido llega primero; el motor se carga con `client:only="svelte"` y pantalla de carga propia.
 - **ARQ-04 Workers**: decodificación de tiles, transcodificación KTX2 y generación de geometría fuera del hilo principal.
 - **ARQ-05 Sin terceros en runtime** (C-021).

@@ -6,7 +6,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const DIST = resolve('dist');
-const BUDGET = 450 * 1024;
+const BUDGET = 80 * 1024; // lo que bloquea la primera pantalla (hoy ~46 KB)
+const TOTAL = 450 * 1024; // NFR-006: sitio + motor (los import() también)
 
 const htmlFiles = (dir) =>
   readdirSync(dir).flatMap((name) => {
@@ -45,8 +46,14 @@ for (const html of htmlFiles(DIST)) {
   console.log(`${over ? '✗' : '✓'} ${relative(DIST, html)}: ${kb} KB gzip`);
 }
 
-console.log(`Máximo: ${(worst / 1024).toFixed(1)} KB de ${BUDGET / 1024} KB`);
+console.log(`Máximo inicial: ${(worst / 1024).toFixed(1)} KB de ${BUDGET / 1024} KB`);
+const astro = join(DIST, '_astro');
+const total = readdirSync(astro)
+  .filter((f) => f.endsWith('.js'))
+  .reduce((sum, f) => sum + gzipSync(readFileSync(join(astro, f))).length, 0);
+console.log(`Todo el JS (con el motor): ${(total / 1024).toFixed(1)} KB de ${TOTAL / 1024} KB`);
+failed ||= total > TOTAL;
 if (failed) {
-  console.error('JS inicial por encima del presupuesto (NFR-006).');
+  console.error('JS por encima del presupuesto (NFR-006).');
   process.exit(1);
 }

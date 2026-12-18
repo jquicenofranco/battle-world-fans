@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from 'vitest';
-import { block, CITIES, fromDeg, lot, shape, toDeg } from '../../src/engine/layers/cities';
+import {
+  block,
+  CITIES,
+  deepestImagery,
+  fromDeg,
+  lot,
+  shape,
+  toDeg,
+} from '../../src/engine/layers/cities';
 
 const by = (slug: string) => CITIES.find((c) => c.slug === slug) as (typeof CITIES)[number];
 
@@ -47,4 +55,18 @@ test('cada edificio cae en su lote, no pisa al vecino y es determinista', () => 
 test('la malla del edificio: 24 triángulos con cuerpo alto, 14 sin él', () => {
   expect(shape(true).index?.count).toBe(72);
   expect(shape(false).index?.count).toBe(42);
+});
+
+// tesela que contiene (lon, lat) en el nivel z
+const tileAt = (lon: number, lat: number, z: number): [number, number, number] => {
+  const n = 2 ** z;
+  const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+  return [Math.floor(((lon + 180) / 360) * n), Math.floor(y * n), z];
+};
+test('el relieve solo se subdivide hasta donde hay imagen propia', () => {
+  expect(deepestImagery(...tileAt(0, 5, 13))).toBe(14); // núcleo de Doomstadt
+  expect(deepestImagery(...tileAt(0, 9, 11))).toBe(11); // su zona ±5°
+  expect(deepestImagery(...tileAt(14, 35, 11))).toBe(12); // Egyptia
+  expect(deepestImagery(...tileAt(15.6, 35, 12))).toBe(11); // 1,3° «de suelo» al este: solo z8–11
+  expect(deepestImagery(...tileAt(80, -20, 8))).toBe(8); // campo abierto
 });
