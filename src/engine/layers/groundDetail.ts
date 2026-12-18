@@ -3,6 +3,13 @@
 // borroso al acercarse. Ruido procedural en el shader del relieve (sin texturas que descargar):
 // hierba en lo verde, ondas de arena en lo arenoso, roca en lo demás. Se apaga por encima de ~9 km.
 import type { Material, Object3D } from 'three';
+import { ecef } from './life';
+
+// VID-022: desaturación local de Deadlands (centro y radio de src/data/layout.json), visible a cualquier altura.
+const DEAD = ecef(-61, -22)
+  .map((v) => (v / Math.hypot(...ecef(-61, -22))).toFixed(5))
+  .join(', ');
+const cosDeg = (d: number) => Math.cos((d * Math.PI) / 180).toFixed(5);
 
 const NOISE = /* glsl */ `
 varying vec3 vDetail;
@@ -15,6 +22,11 @@ float bwNoise(vec3 x){
 `;
 
 const APPLY = /* glsl */ `
+{
+  float bwDead = smoothstep(${cosDeg(13)}, ${cosDeg(7)}, dot(normalize(vDetail), vec3(${DEAD})));
+  float bwL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = mix(diffuseColor.rgb, bwL * vec3(0.94, 1.02, 0.96), bwDead * 0.75);
+}
 {
   float bwK = smoothstep(9000.0, 1500.0, length(cameraPosition - vDetail));
   if (bwK > 0.0) {

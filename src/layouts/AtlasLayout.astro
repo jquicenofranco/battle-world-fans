@@ -35,6 +35,7 @@ const ogImage = abs(
 );
 const domains = await domainInfos();
 const characters = await getCollection('characters');
+const places = await getCollection('places');
 const searchItems = [
   ...domains.map((d) => ({ label: d.name, href: `/dominios/${d.slug}`, kind: 'dominio' })),
   ...characters.map((c) => ({
@@ -42,6 +43,7 @@ const searchItems = [
     href: `/personajes/${c.id}`,
     kind: 'personaje',
   })),
+  ...places.map((p) => ({ label: p.data.name, href: `/lugares/${p.id}`, kind: 'lugar' })),
 ];
 ---
 
@@ -91,7 +93,12 @@ const searchItems = [
     <a class="skip" href="#contenido">{t.skip}</a>
     <!-- El globo vive aquí y persiste entre páginas (ARQ-01, BASE-003). -->
     <div id="globe-root" transition:persist="globe">
-      <GlobeApp client:only="svelte" domains={domains} tilesBaseUrl={TILES_URL} />
+      <GlobeApp
+        client:only="svelte"
+        domains={domains}
+        places={places.map((p) => ({ slug: p.id, name: p.data.name, domain: p.data.domain.id, lat: p.data.lat, lon: p.data.lon }))}
+        tilesBaseUrl={TILES_URL}
+      />
     </div>
 
     <header class="topbar">

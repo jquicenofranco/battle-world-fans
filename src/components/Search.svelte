@@ -1,21 +1,62 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Buscador de dominios y personajes (F04): combobox accesible, funciona sin el globo. -->
+<!-- Buscador (F04, CNT-040): nombres al instante y, desde 3 letras, texto completo con Pagefind. -->
 <script lang="ts">
 import { navigate } from 'astro:transitions/client';
 
-type Item = { label: string; href: string; kind: string };
+type Item = { label: string; href: string; kind: string; excerpt?: string[] };
+type PfData = { url: string; excerpt: string; meta: { title?: string } };
+type Pagefind = { search: (q: string) => Promise<{ results: { data: () => Promise<PfData> }[] }> };
 let { items }: { items: Item[] } = $props();
 let q = $state('');
 let active = $state(0);
 let open = $state(false);
+let full: Item[] = $state([]);
 const norm = (s: string) =>
   s
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
-const results = $derived(
+const names = $derived(
   q.trim() ? items.filter((i) => norm(i.label).includes(norm(q.trim()))).slice(0, 8) : [],
 );
+const results = $derived([...names, ...full]);
+
+const KIND: Record<string, string> = {
+  dominios: 'dominio',
+  personajes: 'personaje',
+  lugares: 'lugar',
+};
+// pagefind.js solo existe en el build (dist/pagefind); si falta (dev), queda la búsqueda por nombre.
+let pagefind: Promise<Pagefind | null> | undefined;
+// El extracto trae <mark>: se parte por ahí y cada trozo pasa a texto plano (sin HTML ajeno).
+const toText = (html: string) =>
+  new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+
+$effect(() => {
+  const query = q.trim();
+  full = [];
+  if (query.length < 3) return;
+  pagefind ??= import(/* @vite-ignore */ '/pagefind/pagefind.js').catch(() => null);
+  pagefind
+    .then((pf) => pf?.search(query))
+    .then((r) => Promise.all((r?.results ?? []).slice(0, 13).map((x) => x.data())))
+    .then((data) => {
+      if (query !== q.trim()) return;
+      full = data
+        .map((d) => {
+          const href = d.url.replace(/\/$/, '');
+          return {
+            label: d.meta.title ?? href,
+            href,
+            kind: KIND[href.split('/')[1]] ?? '',
+            excerpt: d.excerpt.split(/<\/?mark>/).map(toText),
+          };
+        })
+        .filter((f) => !names.some((n) => n.href === f.href))
+        .slice(0, 5);
+    })
+    .catch(() => {});
+});
 
 function go(i: Item | undefined) {
   if (!i) return;
@@ -35,11 +76,11 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <div class="search">
-  <label for="buscar" class="sr-only">Buscar dominio o personaje</label>
+  <label for="buscar" class="sr-only">Buscar dominio, lugar o personaje</label>
   <input
     id="buscar"
     type="search"
-    placeholder="Buscar dominio o personaje…"
+    placeholder="Buscar dominio, lugar o personaje…"
     autocomplete="off"
     role="combobox"
     aria-expanded={open && results.length > 0}
@@ -54,7 +95,14 @@ function onKey(e: KeyboardEvent) {
     <ul id="buscar-lista" role="listbox">
       {#each results as r, i}
         <li id="res-{i}" role="option" aria-selected={i === active}>
-          <a href={r.href} onclick={(e) => (e.preventDefault(), go(r))}>{r.label} <small>{r.kind}</small></a>
+          <a href={r.href} onclick={(e) => (e.preventDefault(), go(r))}>
+            <span class="row">{r.label} <small>{r.kind}</small></span>
+            {#if r.excerpt}
+              <span class="excerpt">
+                {#each r.excerpt as part, j}{#if j % 2}<mark>{part}</mark>{:else}{part}{/if}{/each}
+              </span>
+            {/if}
+          </a>
         </li>
       {/each}
     </ul>
@@ -90,14 +138,29 @@ function onKey(e: KeyboardEvent) {
     border: 1px solid var(--line);
     border-radius: 10px;
     z-index: 10;
+    max-height: 70vh;
+    overflow-y: auto;
   }
   li a {
-    display: flex;
-    justify-content: space-between;
+    display: block;
     padding: 0.4rem 0.6rem;
     border-radius: 6px;
     color: var(--fg);
     text-decoration: none;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+  }
+  .excerpt {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  mark {
+    background: none;
+    color: var(--fg);
+    font-weight: 600;
   }
   li[aria-selected='true'] a,
   li a:hover {

@@ -1,6 +1,6 @@
 # F07 — Cine, pulido e i18n
 
-**Fase**: 7 · **Estado**: Implementada en local, salvo matriz de navegadores en equipos reales (ver docs/ESTADO.md) · **Depende de**: F02–F06 · **NFR**: todos
+**Fase**: 7 · **Estado**: Implementada en local, salvo pruebas en Safari y móviles reales (ver docs/ESTADO.md) · **Depende de**: F02–F06 · **NFR**: todos
 
 ## Requisitos
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// CIN-020: tarjetas para compartir (1200×630), solo texto y la paleta de cada ficha: nada de arte
-// oficial. El build las pasa a PNG (scripts/og.mjs); esta ruta da el SVG de partida.
+// CIN-020: tarjetas para compartir (1200×630) con una captura del globo propio de fondo
+// (scripts/og-capturas.mjs) y la paleta de cada ficha: nada de arte oficial. El build las pasa a PNG
+// (scripts/og.mjs); esta ruta da el SVG de partida. Sin captura, queda el planeta dibujado.
 
 import { getCollection, getEntry } from 'astro:content';
 import type { APIRoute } from 'astro';
@@ -13,7 +14,16 @@ interface Card {
   subtitle: string;
   primary: string;
   accent: string;
+  /** Nombre de la captura en src/assets/og/ (dominio o lugar). */
+  shot?: string | undefined;
 }
+
+const SHOTS = import.meta.glob<string>('../../assets/og/*.webp', {
+  eager: true,
+  query: '?inline',
+  import: 'default',
+});
+const shotUri = (name?: string) => (name && SHOTS[`../../assets/og/${name}.webp`]) || null;
 
 export async function getStaticPaths() {
   const domains = await getCollection('domains');
@@ -36,6 +46,7 @@ export async function getStaticPaths() {
         title: d.data.name,
         subtitle: STATUS_NAMES[d.data.status] ?? '',
         ...d.data.palette,
+        shot: d.id,
       },
     })),
   ];
@@ -50,6 +61,7 @@ export async function getStaticPaths() {
         subtitle: c.data.role,
         primary: home?.data.palette.primary ?? '#1d4e89',
         accent: home?.data.palette.accent ?? '#7fd1b9',
+        shot: home?.id,
       },
     });
   }
@@ -61,6 +73,7 @@ export async function getStaticPaths() {
         kicker: 'Lugar',
         title: p.data.name,
         subtitle: home ? `En ${home.data.name}` : '',
+        shot: p.id,
         primary: home?.data.palette.primary ?? '#1d4e89',
         accent: home?.data.palette.accent ?? '#7fd1b9',
       },
@@ -84,7 +97,8 @@ function wrap(text: string, max: number): string[] {
   return lines;
 }
 
-function cardSvg({ kicker, title, subtitle, primary, accent }: Card): string {
+function cardSvg({ kicker, title, subtitle, primary, accent, shot }: Card): string {
+  const img = shotUri(shot);
   const titleLines = title.length > 16 ? wrap(title, Math.ceil(title.length / 2) + 3) : [title];
   const size = Math.min(96, Math.floor(1150 / Math.max(...titleLines.map((l) => l.length))));
   const subLines = wrap(subtitle, 44).slice(0, 2);
@@ -98,9 +112,15 @@ function cardSvg({ kicker, title, subtitle, primary, accent }: Card): string {
 <radialGradient id="h" r="0.5"><stop offset="0.8" stop-color="${accent}" stop-opacity="0.35"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="1200" height="630" fill="#05070d"/>
-<circle cx="1110" cy="315" r="330" fill="url(#h)"/>
+${
+  img
+    ? `<image href="${img}" x="560" y="0" width="640" height="630" preserveAspectRatio="xMidYMid slice"/>
+<linearGradient id="f"><stop offset="0" stop-color="#05070d"/><stop offset="1" stop-color="#05070d" stop-opacity="0"/></linearGradient>
+<rect x="560" width="260" height="630" fill="url(#f)"/>`
+    : `<circle cx="1110" cy="315" r="330" fill="url(#h)"/>
 <circle cx="1110" cy="315" r="280" fill="url(#p)"/>
-<ellipse cx="1110" cy="315" rx="400" ry="70" fill="none" stroke="${accent}" stroke-opacity="0.5" stroke-width="2" transform="rotate(-18 1110 315)"/>
+<ellipse cx="1110" cy="315" rx="400" ry="70" fill="none" stroke="${accent}" stroke-opacity="0.5" stroke-width="2" transform="rotate(-18 1110 315)"/>`
+}
 <rect x="80" y="120" width="56" height="8" rx="4" fill="${accent}"/>
 <g font-family="'Inter Variable', system-ui, sans-serif" fill="#e8ecf4">
 <text x="80" y="170" font-size="30" fill="#a9b3c6">${esc(kicker)}</text>

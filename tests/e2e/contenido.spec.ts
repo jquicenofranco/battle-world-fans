@@ -20,6 +20,18 @@ test('AC-CNT: el buscador lleva a la ficha con teclado', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Egyptia');
 });
 
+test('CNT-040: el buscador encuentra texto de las fichas con Pagefind', async ({ page }) => {
+  await page.goto('/acerca');
+  await hydrated(page);
+  const box = page.getByRole('combobox', { name: 'Buscar dominio, lugar o personaje' });
+  // «palmerales» solo aparece en el texto de Egyptia, no en ningún nombre.
+  await box.fill('palmerales');
+  const option = page.getByRole('option', { name: /Egyptia/ });
+  await expect(option).toBeVisible({ timeout: 15_000 });
+  await expect(option.locator('mark')).toHaveText(/palmerales/i);
+  await expect(option.getByRole('link')).toHaveAttribute('href', '/dominios/egyptia');
+});
+
 test('CIN-011: los spoilers están ocultos por defecto y se pueden mostrar', async ({ page }) => {
   await page.goto('/dominios/el-escudo');
   await hydrated(page);

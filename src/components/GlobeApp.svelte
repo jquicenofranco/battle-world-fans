@@ -5,7 +5,7 @@ import { navigate } from 'astro:transitions/client';
 import { onMount } from 'svelte';
 import tours from '../data/tours.json';
 import { type CameraView, formatHash, parseHash, viewForBBox } from '../engine/camera/math';
-import type { DomainInfo, Globe } from '../engine/Globe';
+import type { DomainInfo, Globe, PlaceInfo } from '../engine/Globe';
 import {
   $camera as camera,
   $caption as caption,
@@ -19,7 +19,11 @@ import {
 } from '../stores';
 import Minimap from './Minimap.svelte';
 
-let { domains, tilesBaseUrl }: { domains: DomainInfo[]; tilesBaseUrl: string } = $props();
+let {
+  domains,
+  places = [],
+  tilesBaseUrl,
+}: { domains: DomainInfo[]; places?: PlaceInfo[]; tilesBaseUrl: string } = $props();
 
 let canvas: HTMLCanvasElement;
 let labelsRoot: HTMLDivElement;
@@ -119,6 +123,7 @@ onMount(() => {
         labelsRoot,
         tilesBaseUrl,
         domains,
+        places,
         reducedMotion: reduced,
         allowSoftware: localStorage.getItem('bw-3d') === '1' || params.get('3d') === 'forzar',
         quality: (params.get('calidad') as 'alto' | 'medio' | 'bajo' | 'minimo' | null) ?? 'auto',
@@ -134,6 +139,7 @@ onMount(() => {
         onPick: (s) => {
           if (s && s !== slugFromPath(location.pathname)) navigate(`/dominios/${s}`);
         },
+        onPickPlace: (s) => navigate(`/lugares/${s}`),
         onQuality: (applied, fps) => quality.set({ ...quality.get(), applied, fps }),
         onTime: (hour) => time.set({ ...time.get(), hour }),
       });
@@ -333,6 +339,11 @@ onMount(() => {
   .globe-labels :global(.globe-label.imp-5),
   .globe-labels :global(.globe-label.imp-4) {
     font-size: 0.82rem;
+  }
+  .globe-labels :global(.globe-label.place) {
+    font-size: 0.68rem;
+    border-radius: 0.3rem;
+    border-style: dashed;
   }
   .globe-labels :global(.globe-label.sel) {
     background: color-mix(in srgb, var(--c) 45%, #05070d);

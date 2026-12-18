@@ -18,7 +18,7 @@ const description = (entry.body ?? '').trim().split('\n')[0]?.slice(0, 155) ?? e
 ---
 
 <AtlasLayout title={entry.data.name} description={description}>
-  <div data-fly={fly}>
+  <div data-fly={fly} data-pagefind-body>
     <p class="kicker">Lugar</p>
     <h1>{entry.data.name}</h1>
     {domain && <p>En <a href={`/dominios/${domain.id}`}>{domain.data.name}</a></p>}

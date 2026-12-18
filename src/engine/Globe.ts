@@ -65,11 +65,20 @@ export interface DomainInfo {
   fx: string[];
   lifeDensity: number;
 }
+/** Lugar destacado (colección places) con etiqueta propia a poca altura (F04). */
+export interface PlaceInfo {
+  slug: string;
+  name: string;
+  domain: string;
+  lat: number;
+  lon: number;
+}
 export interface GlobeOptions {
   canvas: HTMLCanvasElement;
   labelsRoot: HTMLElement;
   tilesBaseUrl: string;
   domains: DomainInfo[];
+  places?: PlaceInfo[];
   quality?: Quality;
   reducedMotion: boolean;
   /** Arrancar aunque no haya GPU (el usuario lo pidió con el botón). */
@@ -77,6 +86,7 @@ export interface GlobeOptions {
   onCamera?: (v: CameraView) => void;
   onHover?: (slug: string | null) => void;
   onPick?: (slug: string | null) => void;
+  onPickPlace?: (slug: string) => void;
   onQuality?: (applied: Exclude<Quality, 'auto'>, fps: number) => void;
   onFlightEnd?: (v: CameraView) => void;
   onTime?: (hour: number) => void;
@@ -115,7 +125,6 @@ export class Globe {
   private features: DomainFeature[] = [];
   private flight: { cancel: (r: 'done' | 'interrupted') => void } | null = null;
   private frame = 0;
-  private frameCount = 0;
   private disposed = false;
   private lastEmit = 0;
   private quality: Exclude<Quality, 'auto'> = 'alto';
@@ -130,6 +139,9 @@ export class Globe {
   /** Hora en el meridiano 0; el sol da la vuelta en 10 min a velocidad 1 (ATM-012). */
   private hour = 10.7;
   private daySpeed = 1;
+  private lastCam = new Matrix4();
+  private stillSince = 0;
+  private lastRender = 0;
   private touch = () => {
     this.idleSince = performance.now();
   };
@@ -208,7 +220,13 @@ export class Globe {
     await pause();
     this.ocean = new Ocean(this.scene, this.sun);
     await pause();
-    this.labels = new Labels(opts.labelsRoot, opts.domains, (slug) => opts.onPick?.(slug));
+    this.labels = new Labels(
+      opts.labelsRoot,
+      opts.domains,
+      (slug) => opts.onPick?.(slug),
+      opts.places,
+      (slug) => opts.onPickPlace?.(slug),
+    );
     this.life = new Life(this.scene, opts.domains, this.sun);
     await pause();
     this.effects = new Effects(this.scene, opts.domains, this.sun);
@@ -591,10 +609,20 @@ export class Globe {
     this.effects.update(t, v.alt, pxPerRad);
     this.landmarks.update(this.camera.position);
     this.borders?.update(v.alt);
-    // Perfil mínimo: dibuja uno de cada dos frames para no bloquear la página en equipos sin GPU.
-    if (this.quality !== 'minimo' || ++this.frameCount % 2 === 0)
+    // VID-008: con la cámara quieta basta con 30 FPS para la vida animada (ahorra batería y GPU).
+    const now0 = performance.now();
+    if (!this.camera.matrixWorld.equals(this.lastCam)) {
+      this.lastCam.copy(this.camera.matrixWorld);
+      this.stillSince = now0;
+    }
+    const still = !this.flight && now0 - this.stillSince > 300;
+    const due = now0 - this.lastRender >= 1000 / 30 - 4;
+    // Perfil mínimo: siempre a 30 FPS como mucho, para no bloquear la página en equipos sin GPU.
+    if ((!still && this.quality !== 'minimo') || due) {
+      this.lastRender = now0;
       if (this.post) this.composer.render(dt);
       else this.renderer.render(this.scene, this.camera);
+    }
     this.labels.update(this.camera, this.tiles.ellipsoid, v.alt, this.opts.canvas);
     this.trackFps(dt);
     const now = performance.now();

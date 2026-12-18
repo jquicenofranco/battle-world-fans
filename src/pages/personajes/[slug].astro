@@ -14,6 +14,7 @@ const domains = await getEntries(entry.data.domains);
 ---
 
 <AtlasLayout title={entry.data.name} description={entry.data.summary}>
+  <div data-pagefind-body>
   <p class="kicker">Personaje</p>
   <h1>{entry.data.name}</h1>
   <p><strong>{entry.data.role}</strong></p>
@@ -26,4 +27,5 @@ const domains = await getEntries(entry.data.domains);
   </ul>
   <Sources />
   <p><a href="/personajes">← Todos los personajes</a></p>
+  </div>
 </AtlasLayout>

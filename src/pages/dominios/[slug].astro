@@ -26,7 +26,7 @@ const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name
 ---
 
 <AtlasLayout title={d.name} description={firstSentence}>
-  <article style={`--c:${d.palette.primary}; --accent:${d.palette.accent}`}>
+  <article data-pagefind-body style={`--c:${d.palette.primary}; --accent:${d.palette.accent}`}>
     <p class="kicker">
       <span class="swatch" aria-hidden="true"></span>Dominio {d.number} · {REGION_NAMES[d.region]}
     </p>

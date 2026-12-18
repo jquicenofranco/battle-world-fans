@@ -12,7 +12,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && pagefind --site dist --exclude-selectors .spoiler",
     "preview": "astro preview",
     "check": "astro check && biome check .",
     "format": "biome check --write .",
@@ -44,6 +44,7 @@
     "@biomejs/biome": "2.6.11",
     "@playwright/test": "1.66.0",
     "@types/three": "0.187.0",
+    "pagefind": "1.6.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
