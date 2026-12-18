@@ -60,3 +60,14 @@ test('C-048: cada ficha cita Wikipedia como fuente', async ({ page }) => {
     ).toBeVisible();
   }
 });
+
+test('ciudades: están en su lista y el buscador las encuentra por «ciudad»', async ({ page }) => {
+  await page.goto('/lugares');
+  await expect(page.locator('main section').first().locator('a')).toHaveCount(12); // 11 con edificios + New Attilan
+  await hydrated(page);
+  await page.getByRole('combobox', { name: /buscar/i }).fill('ciudad');
+  // X-City no lleva «ciudad» en el nombre: sale por su tipo
+  await page.getByRole('option', { name: /X-City/ }).click();
+  await expect(page).toHaveURL(/\/lugares\/ciudad-de-x-topia(#.*)?$/, { timeout: 15_000 });
+  await expect(page.locator('[data-fly]')).toHaveAttribute('data-fly', /^32\.753/);
+});

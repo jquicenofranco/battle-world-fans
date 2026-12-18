@@ -1,0 +1,32 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { getCollection } from 'astro:content';
+import AtlasLayout from '../../layouts/AtlasLayout.astro';
+import { href } from '../../lib/site';
+
+const places = (await getCollection('places')).sort((a, b) =>
+  a.data.name.localeCompare(b.data.name, 'es'),
+);
+const cities = places.filter((p) => p.data.kind === 'ciudad');
+const others = places.filter((p) => p.data.kind !== 'ciudad');
+---
+
+<AtlasLayout
+  title="Ciudades y lugares"
+  description="Las ciudades con edificios en 3D y los lugares destacados de Battleworld: elige uno y el globo vuela hasta él."
+>
+  <h1>Ciudades y lugares</h1>
+  <p>Elige uno y el globo vuela hasta él. También puedes escribir «ciudad» en el buscador.</p>
+  <section>
+    <h2>Ciudades en 3D</h2>
+    <ul class="grid-list">
+      {cities.map((p) => <li><a href={href(`/lugares/${p.id}`)}>{p.data.name}</a></li>)}
+    </ul>
+  </section>
+  <section>
+    <h2>Lugares destacados</h2>
+    <ul class="grid-list">
+      {others.map((p) => <li><a href={href(`/lugares/${p.id}`)}>{p.data.name}</a></li>)}
+    </ul>
+  </section>
+</AtlasLayout>

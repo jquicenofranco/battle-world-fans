@@ -19,5 +19,12 @@ import { href, SITE_NAME } from '../lib/site';
     <li>¿Dudas? Pulsa el botón <strong>?</strong> de arriba (o la tecla ?) para ver todos los controles.</li>
     <li>Busca cualquier dominio, lugar o personaje arriba, o explora la <a href={href('/dominios')}>lista de dominios</a>.</li>
   </ul>
-  <p>Empieza por la capital: <a href={href('/dominios/doomstadt')}>Doomstadt</a>, o baja hasta <a href={href('/dominios/el-escudo')}>El Escudo</a>.</p>
+  <p>
+    Vuela directo a una ciudad en 3D:{' '}
+    <a href={href('/lugares/ciudad-de-doomstadt')}>Doomstadt</a>,{' '}
+    <a href={href('/lugares/ciudad-2099')}>2099</a>,{' '}
+    <a href={href('/lugares/ciudad-de-manhattan')}>Manhattan</a> o{' '}
+    <a href={href('/lugares')}>todas las ciudades</a>. También puedes bajar hasta{' '}
+    <a href={href('/dominios/el-escudo')}>El Escudo</a>.
+  </p>
 </AtlasLayout>

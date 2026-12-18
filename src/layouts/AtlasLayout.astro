@@ -49,7 +49,11 @@ const searchItems = [
     href: href(`/personajes/${c.id}`),
     kind: 'personaje',
   })),
-  ...places.map((p) => ({ label: p.data.name, href: href(`/lugares/${p.id}`), kind: 'lugar' })),
+  ...places.map((p) => ({
+    label: p.data.name,
+    href: href(`/lugares/${p.id}`),
+    kind: p.data.kind === 'ciudad' ? 'ciudad' : 'lugar',
+  })),
 ];
 ---
 
@@ -102,7 +106,7 @@ const searchItems = [
       <GlobeApp
         client:only="svelte"
         domains={domains}
-        places={places.map((p) => ({ slug: p.id, name: p.data.name, domain: p.data.domain.id, lat: p.data.lat, lon: p.data.lon }))}
+        places={places.map((p) => ({ slug: p.id, name: p.data.name, domain: p.data.domain.id, lat: p.data.lat, lon: p.data.lon, kind: p.data.kind }))}
         tilesBaseUrl={TILES_URL}
       />
     </div>
@@ -112,6 +116,7 @@ const searchItems = [
       <Search client:idle items={searchItems} transition:persist="search" />
       <nav aria-label={t.nav}>
         <a href={href('/dominios')}>{t.domains}</a>
+        <a href={href('/lugares')}>{t.places}</a>
         <a href={href('/personajes')}>{t.characters}</a>
         <a href={href('/acerca')}>{t.about}</a>
         <a href={otherHref} hreflang={otherLocale} lang={otherLocale}>{t.otherLang}</a>

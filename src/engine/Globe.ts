@@ -39,6 +39,7 @@ import type { LayerId, Quality } from '../stores';
 import { type CameraView, clamp, MAX_ALT, MIN_ALT, planFlight, R } from './camera/math';
 import { Atmosphere } from './layers/atmosphere';
 import { Borders, type DomainFeature, findDomain } from './layers/borders';
+import { Cities } from './layers/cities';
 import { Effects } from './layers/effects';
 import { addGroundDetail } from './layers/groundDetail';
 import { Labels } from './layers/labels';
@@ -72,6 +73,8 @@ export interface PlaceInfo {
   domain: string;
   lat: number;
   lon: number;
+  /** Las ciudades se rotulan desde más lejos que los hitos. */
+  kind?: string;
 }
 export interface GlobeOptions {
   canvas: HTMLCanvasElement;
@@ -120,6 +123,10 @@ export class Globe {
   private ocean!: Ocean;
   private effects!: Effects;
   private landmarks!: Landmarks;
+  private cities!: Cities;
+  private terrain: PMTerrainPlugin;
+  /** Sube con cada tesela cargada: las ciudades se reasientan sobre el relieve nuevo. */
+  private terrainVersion = 0;
   private composer!: EffectComposer;
   private post = true;
   private features: DomainFeature[] = [];
@@ -170,14 +177,13 @@ export class Globe {
     const terrain = new PMTiles(`${base}/world/terrain.pmtiles`);
     const imagery = new PMTiles(`${base}/world/imagery.pmtiles`);
     const detail = new PMTiles(`${base}/world/imagery-detail.pmtiles`);
-    this.tiles.registerPlugin(
-      new PMTerrainPlugin(terrain, {
-        maxZoom: 6,
-        heightScale: HEIGHT_SCALE,
-        overlay: pmImageryOverlay([detail, imagery], 15, 7),
-        applyOverlayTexture: true,
-      }) as never,
-    );
+    this.terrain = new PMTerrainPlugin(terrain, {
+      maxZoom: 6,
+      heightScale: HEIGHT_SCALE,
+      overlay: pmImageryOverlay([detail, imagery], 15, 7),
+      applyOverlayTexture: true,
+    });
+    this.tiles.registerPlugin(this.terrain as never);
     this.tiles.registerPlugin(new TilesFadePlugin());
     this.tiles.registerPlugin(new UpdateOnChangePlugin());
     this.tiles.ellipsoid.radius.set(R, R, R);
@@ -192,9 +198,10 @@ export class Globe {
     this.tiles.lruCache.maxBytesSize = 0.25 * 2 ** 30;
     this.scene.add(this.tiles.group);
     // MUN-011: detalle de suelo procedural al acercarse
-    this.tiles.addEventListener('load-model', (e) =>
-      addGroundDetail((e as unknown as { scene: Object3D }).scene),
-    );
+    this.tiles.addEventListener('load-model', (e) => {
+      this.terrainVersion++;
+      addGroundDetail((e as unknown as { scene: Object3D }).scene);
+    });
     this.tiles.setCamera(this.camera);
 
     // Solo el relieve: si los controles ven toda la escena, lanzan rayos contra fronteras y partículas cada frame.
@@ -238,6 +245,13 @@ export class Globe {
     this.effects = new Effects(this.scene, opts.domains, this.sun);
     await pause();
     this.landmarks = new Landmarks(this.scene, opts.domains, this.tiles.group, this.renderer);
+    // sampleCartographicElevation existe en 0.5.5 pero no en sus tipos públicos
+    const terrain = this.terrain as unknown as {
+      sampleCartographicElevation(lat: number, lon: number): number | null;
+    };
+    this.cities = new Cities(this.scene, (lat, lon) =>
+      terrain.sampleCartographicElevation(lat, lon),
+    );
     await pause();
     // ATM-030: bloom solo en lo muy brillante (emisivos) + SMAA, tone mapping al final de la cadena.
     this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType });
@@ -519,6 +533,7 @@ export class Globe {
     const density = q === 'alto' ? 1 : q === 'medio' ? 0.6 : q === 'bajo' ? 0.3 : 0.15;
     this.life.setDensity(density);
     this.effects.setDensity(density);
+    this.cities.setDensity(density);
     // Postprocesado solo en Alto y Medio (ATM-041); sin él, el tone mapping lo hace el renderer.
     this.post = q === 'alto' || q === 'medio';
     this.renderer.toneMapping = this.post ? NoToneMapping : ACESFilmicToneMapping;
@@ -653,6 +668,7 @@ export class Globe {
     const pxPerRad = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * DEG) / 2));
     this.effects.update(t, v.alt, pxPerRad);
     this.landmarks.update(this.camera.position);
+    this.cities.update(this.camera, this.terrainVersion);
     this.borders?.update(v.alt);
     // VID-008: con la cámara quieta basta con 30 FPS para la vida animada (ahorra batería y GPU).
     const now0 = performance.now();

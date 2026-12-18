@@ -18,7 +18,10 @@ const norm = (s: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 const names = $derived(
-  q.trim() ? items.filter((i) => norm(i.label).includes(norm(q.trim()))).slice(0, 8) : [],
+  q.trim()
+    ? // también por tipo: «ciudad» lista todas las ciudades
+      items.filter((i) => norm(`${i.label} ${i.kind}`).includes(norm(q.trim()))).slice(0, 12)
+    : [],
 );
 const results = $derived([...names, ...full]);
 

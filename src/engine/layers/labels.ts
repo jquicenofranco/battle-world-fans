@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Etiquetas HTML de dominio y de lugar (F04); las de lugar solo por debajo de 400 km. Son decorativas: el acceso por teclado está en el buscador y las páginas.
+// Etiquetas HTML de dominio y de lugar (F04); las de lugar solo por debajo de 400 km (2500 km las ciudades). Son decorativas: el acceso por teclado está en el buscador y las páginas.
 import type { Ellipsoid } from '3d-tiles-renderer';
 import { type PerspectiveCamera, Vector3 } from 'three';
 import type { DomainInfo, PlaceInfo } from '../Globe';
@@ -13,6 +13,8 @@ export class Labels {
     p: Vector3;
     n: Vector3;
     place?: true;
+    /** Altitud máxima a la que se ve la etiqueta de un lugar. */
+    maxAlt?: number;
   }[] = [];
   private visible = true;
   private selected: string | null = null;
@@ -47,7 +49,8 @@ export class Labels {
       el.addEventListener('click', () => onPickPlace(p.slug));
       root.append(el);
       const d = { slug: p.slug, lat: p.lat, lon: p.lon, importance: 0, layer: 'lugar' };
-      this.items.push({ d, el, p: new Vector3(), n: new Vector3(), place: true });
+      const maxAlt = p.kind === 'ciudad' ? 2_500_000 : 400_000;
+      this.items.push({ d, el, p: new Vector3(), n: new Vector3(), place: true, maxAlt });
     }
   }
 
@@ -80,7 +83,7 @@ export class Labels {
       const facing = toCam.normalize().dot(it.n);
       const sel = it.d.slug === this.selected;
       const show = it.place
-        ? facing > 0.08 && alt < 400_000
+        ? facing > 0.08 && alt < (it.maxAlt ?? 0)
         : (facing > 0.08 && it.d.importance >= minImp) || (sel && facing > 0);
       if (!show) {
         it.el.style.visibility = 'hidden';
