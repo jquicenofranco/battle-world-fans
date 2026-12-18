@@ -8,6 +8,7 @@ export const UI = {
   es: {
     skip: 'Saltar al contenido',
     nav: 'Principal',
+    menu: 'Menú',
     domains: 'Dominios',
     places: 'Ciudades',
     characters: 'Personajes',
@@ -24,6 +25,7 @@ export const UI = {
   en: {
     skip: 'Skip to content',
     nav: 'Main',
+    menu: 'Menu',
     domains: 'Domains',
     places: 'Cities',
     characters: 'Characters',

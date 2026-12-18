@@ -116,7 +116,10 @@ function onKey(e: KeyboardEvent) {
 <style>
   .search {
     position: relative;
-    width: min(18rem, 40vw);
+    flex: 1 1 8rem;
+    min-width: 6rem;
+    max-width: 18rem;
+    margin-inline: auto; /* centrado entre la marca y la navegación */
   }
   input {
     width: 100%;
@@ -172,5 +175,19 @@ function onKey(e: KeyboardEvent) {
   }
   small {
     color: var(--muted);
+  }
+  /* Móvil: la lista se ancla a la cabecera y ocupa todo el ancho. */
+  @media (max-width: 640px) {
+    .search {
+      position: static;
+      min-width: 0;
+    }
+    ul {
+      left: 0.5rem;
+      right: 0.5rem;
+      top: calc(100% + 0.25rem);
+      max-height: 60dvh;
+      overflow-y: auto;
+    }
   }
 </style>

@@ -98,7 +98,7 @@ onMount(() => {
   }
   .q {
     font-weight: 700;
-    width: 2.2rem;
+    width: 2.75rem;
     padding: 0.35rem 0;
   }
   .top {
@@ -149,7 +149,7 @@ onMount(() => {
   }
   dl {
     display: grid;
-    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 0.25rem 1rem;
     margin: 0;
   }

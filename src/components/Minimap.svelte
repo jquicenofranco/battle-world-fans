@@ -72,7 +72,7 @@ function click(e: MouseEvent) {
     cursor: crosshair;
     background: #0a1a33;
   }
-  @media (max-width: 640px) {
+  @media (max-width: 640px), (max-width: 1023px) and (orientation: portrait) {
     .minimap {
       display: none;
     }

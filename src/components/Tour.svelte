@@ -58,4 +58,20 @@ let open = $state(false);
   ul button:hover {
     background: rgb(255 255 255 / 10%);
   }
+  /* Dentro del menú compacto: a todo el ancho y como acordeón. */
+  @media (max-width: 1023px) {
+    .tour {
+      grid-column: 1 / -1;
+    }
+    .tour > button {
+      width: 100%;
+      text-align: left;
+      border-radius: 10px;
+    }
+    ul {
+      position: static;
+      min-width: 0;
+      margin-top: 0.4rem;
+    }
+  }
 </style>

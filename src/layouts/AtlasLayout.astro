@@ -39,6 +39,7 @@ const ogImage = abs(
       : '/og/default.png',
   ),
 );
+const [brandMain, brandSub] = SITE_NAME.split(': ');
 const domains = await domainInfos();
 const characters = await getCollection('characters');
 const places = await getCollection('places');
@@ -98,6 +99,35 @@ const searchItems = [
       applySpoilers();
       document.addEventListener('astro:after-swap', applySpoilers);
     </script>
+    <script is:inline>
+      // Menú compacto (<1024 px): manejadores delegados, registrados una sola vez.
+      if (!window.bwMenu) {
+        window.bwMenu = (on) => {
+          document.documentElement.classList.toggle('menu-open', on);
+          document.querySelector('.menu-btn')?.setAttribute('aria-expanded', String(on));
+        };
+        const isOpen = () => document.documentElement.classList.contains('menu-open');
+        document.addEventListener('click', (e) => {
+          if (e.target.closest('.menu-btn')) window.bwMenu(!isOpen());
+          else if (e.target.closest('#menu > a, #tours button')) window.bwMenu(false);
+        });
+        // pointerdown en captura: el globo cambia el DOM al primer toque y ese click no llega.
+        document.addEventListener(
+          'pointerdown',
+          (e) => {
+            if (isOpen() && !e.target.closest('#menu, .menu-btn')) window.bwMenu(false);
+          },
+          true,
+        );
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape' || !isOpen()) return;
+          window.bwMenu(false);
+          document.querySelector('.menu-btn')?.focus();
+        });
+        document.addEventListener('astro:after-swap', () => window.bwMenu(false));
+      }
+    </script>
+    <noscript><style>html .menu-btn{display:none}html .topbar{flex-wrap:wrap}html .topbar nav{display:flex;flex-wrap:wrap;position:static}</style></noscript>
   </head>
   <body>
     <a class="skip" href="#contenido">{t.skip}</a>
@@ -112,9 +142,10 @@ const searchItems = [
     </div>
 
     <header class="topbar">
-      <a class="brand" href={href('/')}>{SITE_NAME}</a>
+      <a class="brand" href={href('/')}>{brandMain}<span class="brand-sub">: {brandSub}</span></a>
       <Search client:idle items={searchItems} transition:persist="search" />
-      <nav aria-label={t.nav}>
+      <button type="button" class="menu-btn" aria-label={t.menu} aria-expanded="false" aria-controls="menu" data-demo-menu><span aria-hidden="true">☰</span></button>
+      <nav id="menu" aria-label={t.nav}>
         <a href={href('/dominios')}>{t.domains}</a>
         <a href={href('/lugares')}>{t.places}</a>
         <a href={href('/personajes')}>{t.characters}</a>
@@ -122,8 +153,8 @@ const searchItems = [
         <a href={otherHref} hreflang={otherLocale} lang={otherLocale}>{t.otherLang}</a>
         <Tour client:idle transition:persist="tour" />
         <Layers client:idle transition:persist="layers" />
-        <Help client:idle transition:persist="help" />
       </nav>
+      <Help client:idle transition:persist="help" />
     </header>
 
     <main id="contenido" class="panel" tabindex="-1">

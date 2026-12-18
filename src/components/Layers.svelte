@@ -136,4 +136,23 @@ function setSpoilers(v: boolean) {
     margin-top: 0.4rem;
     justify-content: space-between;
   }
+  /* Dentro del menú compacto: a todo el ancho y como acordeón. */
+  @media (max-width: 1023px) {
+    .layers {
+      grid-column: 1 / -1;
+    }
+    .layers > button {
+      width: 100%;
+      text-align: left;
+      border-radius: 10px;
+    }
+    fieldset {
+      position: static;
+      min-width: 0;
+      margin-top: 0.4rem;
+    }
+    label {
+      min-height: 2.5rem;
+    }
+  }
 </style>
