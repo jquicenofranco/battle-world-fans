@@ -23,6 +23,7 @@ import {
   $tour as tour,
 } from '../stores';
 import Minimap from './Minimap.svelte';
+import Pad from './Pad.svelte';
 import Sighting from './Sighting.svelte';
 
 let {
@@ -77,6 +78,23 @@ const colors = $derived(Object.fromEntries(domains.map((d) => [d.slug, d.color])
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const DEFAULT: CameraView = { lat: 8, lon: 0, alt: 1.5e7, heading: 0, pitch: 0 };
 
+const MOBILE = '(max-width: 640px), (max-width: 1023px) and (orientation: portrait)';
+const PAD_ROW = 56; // alto de la fila del mando en móvil (Pad.svelte)
+let off = $state({ x: 0, y: 0 });
+/** Hueco del globo que no tapan cabecera, panel ni aviso legal: ahí se centra la vista y se ancla el mando. */
+function fitView() {
+  const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const p = document.querySelector('.panel')?.getBoundingClientRect();
+  if (!p) return;
+  const legal = document.querySelector('.legal')?.getBoundingClientRect().top ?? innerHeight;
+  const f = matchMedia(MOBILE).matches
+    ? { x: 0, y: top, w: innerWidth, h: Math.max(p.top - top - PAD_ROW, 120) } // panel abajo, mando encima
+    : { x: p.right, y: top, w: Math.max(innerWidth - p.right, 120), h: legal - top }; // panel a la izquierda
+  off = { x: f.x + f.w / 2 - innerWidth / 2, y: f.y + f.h / 2 - innerHeight / 2 };
+  canvas.parentElement?.style.setProperty('--free-b', `${innerHeight - p.top}px`);
+  globe?.setFree(f.x, f.y, f.w, f.h);
+}
+
 const slugFromPath = (p: string) => /^\/dominios\/([a-z0-9-]+)\/?$/.exec(p)?.[1] ?? null;
 
 async function viewFor(slug: string): Promise<CameraView | null> {
@@ -98,9 +116,14 @@ async function syncRoute(fly: boolean) {
     return;
   }
   // páginas de lugar: la vista va en data-fly (lat,lon,alt,rumbo,inclinación)
-  const place = document.querySelector<HTMLElement>('[data-fly]')?.dataset.fly;
-  const pv = place ? parseHash(`#${place}`) : null;
-  if (globe && fly && pv) return void globe.flyTo(pv);
+  const el = document.querySelector<HTMLElement>('[data-fly]');
+  const pv = el?.dataset.fly ? parseHash(`#${el.dataset.fly}`) : null;
+  if (globe && fly && pv) {
+    // lugares con malla: encuadre de frente según su tamaño y el hueco libre; el resto, su vista
+    const [lat, lon] = (el?.dataset.at ?? '').split(',').map(Number);
+    if (el?.dataset.at && globe.flyToPlace(lat as number, lon as number)) return;
+    return void globe.flyTo(pv);
+  }
   if (!globe || !slug || !fly) return;
   const v = await viewFor(slug);
   if (v) globe.flyTo(v);
@@ -198,6 +221,7 @@ onMount(() => {
       if (reduced) time.set({ ...time.get(), speed: 0 });
       (window as unknown as { __globe: Globe }).__globe = globe;
       globeRef.set(globe);
+      fitView();
       globe.jumpTo(fromHash ?? DEFAULT);
       for (const [k, v] of Object.entries(layers.get())) globe.setLayer(k as never, v);
       status.set('ready');
@@ -241,7 +265,26 @@ onMount(() => {
     status.set('loading');
     start();
   };
-  const onPage = () => syncRoute(true);
+  const ro = new ResizeObserver(fitView); // plegar el panel, demo, contenido
+  const watch = () => {
+    ro.disconnect();
+    const p = document.querySelector('.panel'); // el <main> es nuevo en cada página
+    if (p) ro.observe(p);
+    fitView();
+  };
+  watch();
+  addEventListener('resize', fitView);
+  // «Volar aquí»: mismo encuadre que al abrir la ficha
+  const onHere = (e: MouseEvent) => {
+    if (!globe || !(e.target as Element).closest?.('[data-here]')) return;
+    e.preventDefault();
+    syncRoute(true);
+  };
+  document.addEventListener('click', onHere);
+  const onPage = () => {
+    watch();
+    syncRoute(true);
+  };
   const onPop = () => {
     const v = parseHash(location.hash);
     if (v && globe) globe.flyTo(v);
@@ -267,6 +310,9 @@ onMount(() => {
     for (const ev of WAKE) removeEventListener(ev, go);
     document.removeEventListener('astro:page-load', onPage);
     removeEventListener('popstate', onPop);
+    ro.disconnect();
+    removeEventListener('resize', fitView);
+    document.removeEventListener('click', onHere);
     unsubLayers();
     unsubQ();
     unsubT();
@@ -279,9 +325,9 @@ onMount(() => {
 </script>
 
 {#if poster && $status !== 'ready'}
-  <img class="globe-poster" src={href('/planeta.webp')} alt="" width="720" height="732" fetchpriority="high" />
+  <img class="globe-poster" style:translate="{off.x}px {off.y}px" src={href('/planeta.webp')} alt="" width="720" height="732" fetchpriority="high" />
 {/if}
-<canvas bind:this={canvas} class="globe-canvas" class:ready={$status === 'ready'} aria-label="Globo 3D de Battleworld. Arrastra para girar, rueda para acercar; flechas, + y − con el teclado."></canvas>
+<canvas bind:this={canvas} class="globe-canvas" class:ready={$status === 'ready'} aria-label="Globo 3D de Battleworld. Arrastra para mover, rueda para acercar; con el teclado: flechas, + y −, Q y E giran, Mayús + ↑ ↓ inclinan. También hay botones en pantalla."></canvas>
 <div bind:this={labelsRoot} class="globe-labels" aria-hidden="true"></div>
 <div class="sight-box" aria-hidden="true"><div bind:this={sightMark} class="sight-mark" hidden><span></span><i></i></div></div>
 {#if $status === 'ready'}
@@ -296,6 +342,8 @@ onMount(() => {
     }}
   />
 {/if}
+
+<Pad />
 
 {#if $layers.minimapa && $status === 'ready'}
   <Minimap url={`${tilesBaseUrl}/world/domains.geojson`} {colors} onGo={(lat, lon) => globe?.flyTo({ ...(globe.getView()), lat, lon })} />
@@ -398,6 +446,7 @@ onMount(() => {
     left: 0;
     top: 0;
     pointer-events: auto;
+    touch-action: none; /* un gesto sobre un rótulo es del globo, no un zoom de página */
     font: 600 0.72rem/1 var(--font);
     letter-spacing: 0.03em;
     color: #fff;

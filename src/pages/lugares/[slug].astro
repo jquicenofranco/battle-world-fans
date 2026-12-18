@@ -19,12 +19,12 @@ const description = (entry.body ?? '').trim().split('\n')[0]?.slice(0, 155) ?? e
 ---
 
 <AtlasLayout title={entry.data.name} description={description}>
-  <div data-fly={fly} data-pagefind-body>
+  <div data-fly={fly} data-at={entry.data.model ? `${lat},${lon}` : undefined} data-pagefind-body>
     <p class="kicker">Lugar</p>
     <h1>{entry.data.name}</h1>
     {domain && <p>En <a href={href(`/dominios/${domain.id}`)}>{domain.data.name}</a></p>}
     <Content />
-    <p><a href={href(`/lugares/${entry.id}#${fly}`)}>Volar aquí</a></p>
+    <p><a href={href(`/lugares/${entry.id}#${fly}`)} data-here>Volar aquí</a></p>
     <Sources />
   </div>
 </AtlasLayout>

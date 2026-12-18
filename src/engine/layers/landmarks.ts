@@ -25,6 +25,7 @@ import {
   type Object3D,
   OrthographicCamera,
   Quaternion,
+  type Ray,
   Raycaster,
   type Scene,
   Scene as SceneC,
@@ -415,6 +416,26 @@ export class Landmarks {
 
   setVisible(v: boolean) {
     this.visible = v;
+  }
+
+  /** Centro del hito (suelo + flotación + ~media altura). */
+  private center(it: Landmark) {
+    return it.up.clone().multiplyScalar(R + it.ground + it.float + (it.glb?.width ?? 0) * 0.3);
+  }
+  /** Hito con malla al que apunta el rayo (pasa a menos de su ancho): el mejor eje para rodearlo. */
+  pivot(ray: Ray) {
+    const it = this.items.find(
+      (i) => i.glb && i.obj.visible && ray.distanceToPoint(this.center(i)) < i.glb.width,
+    );
+    return it ? this.center(it) : null;
+  }
+  /** Hito con malla situado en (lat, lon), para encuadrarlo. */
+  at(lat: number, lon: number) {
+    const p = new Vector3(...ecef(lat, lon)).normalize();
+    const it = this.items.find((i) => i.glb && i.up.angleTo(p) < 1e-3);
+    return it?.glb
+      ? { width: it.glb.width, ground: it.ground, lift: it.float + it.glb.width * 0.3 }
+      : null;
   }
 
   /**

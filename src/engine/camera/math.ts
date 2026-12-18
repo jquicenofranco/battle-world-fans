@@ -5,6 +5,7 @@ export interface CameraView {
   lat: number;
   lon: number;
   alt: number;
+  /** Rumbo de brújula: 0 norte, 90 este. */
   heading: number;
   pitch: number;
 }
@@ -114,10 +115,93 @@ export function planFlight(from: CameraView, to: CameraView, fov = 50) {
       ...ll,
       alt: clamp(w / viewWidth(1, fov), MIN_ALT, MAX_ALT),
       heading: from.heading + dh * e,
-      pitch: e < 0.7 ? from.pitch * (1 - e / 0.7) : to.pitch * pt,
+      // vuelos cortos (teclas, encaje): inclinación directa; solo los largos pasan por la cenital
+      pitch: (() => {
+        const direct = from.pitch + (to.pitch - from.pitch) * e;
+        const viaTop = e < 0.7 ? from.pitch * (1 - e / 0.7) : to.pitch * pt;
+        return direct + (viaTop - direct) * clamp(zoom.S - 1, 0, 1);
+      })(),
     };
   };
   return { duration, S: zoom.S, view };
+}
+
+type LL = { lat: number; lon: number };
+/** Punto a `ang` rad de (lat, lon) siguiendo el rumbo `brg` (°). */
+const dest = (lat: number, lon: number, brg: number, ang: number): LL => {
+  const p = lat * DEG;
+  const b = brg * DEG;
+  const lat2 = Math.asin(Math.sin(p) * Math.cos(ang) + Math.cos(p) * Math.sin(ang) * Math.cos(b));
+  const lon2 =
+    lon * DEG +
+    Math.atan2(
+      Math.sin(b) * Math.sin(ang) * Math.cos(p),
+      Math.cos(ang) - Math.sin(p) * Math.sin(lat2),
+    );
+  return { lat: lat2 / DEG, lon: ((lon2 / DEG + 540) % 360) - 180 };
+};
+/** Rumbo inicial de a hacia b (°). */
+const bearing = (a: LL, b: LL) => {
+  const p1 = a.lat * DEG;
+  const p2 = b.lat * DEG;
+  const dl = (b.lon - a.lon) * DEG;
+  return (
+    Math.atan2(
+      Math.sin(dl) * Math.cos(p2),
+      Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl),
+    ) / DEG
+  );
+};
+
+/** Punto (a `ground` m sobre la esfera) que queda en el centro de la vista, y cómo se le mira. */
+export function lookTarget(v: CameraView, ground = 0) {
+  const rc = R + v.alt;
+  const rt = R + ground;
+  const p = v.pitch * DEG;
+  const s = Math.min(1, (rc * Math.sin(p)) / rt); // rasante: se queda en el horizonte
+  const g = Math.asin(s) - p; // ángulo central cámara → objetivo
+  const t = dest(v.lat, v.lon, v.heading, g);
+  return {
+    ...t,
+    range: rc * Math.cos(p) - rt * Math.sqrt(1 - s * s),
+    heading: g < 1e-9 ? v.heading : bearing(t, v) + 180,
+    tilt: v.pitch + g / DEG,
+  };
+}
+
+/** Cámara que mira a `t` desde `range` m, con rumbo `heading` y `tilt`° desde la vertical del objetivo. */
+export function lookAt(t: LL, range: number, heading = 0, tilt = 68, ground = 0): CameraView {
+  const rt = R + ground;
+  const e = tilt * DEG;
+  const x = rt + range * Math.cos(e);
+  const y = range * Math.sin(e);
+  const g = Math.atan2(y, x);
+  const c = dest(t.lat, t.lon, heading + 180, g);
+  return {
+    ...c,
+    alt: clamp(Math.hypot(x, y) - R, MIN_ALT, MAX_ALT),
+    heading: (((g < 1e-9 ? heading : bearing(c, t)) % 360) + 360) % 360,
+    pitch: clamp(tilt - g / DEG, 0, 85),
+  };
+}
+
+/** Gira (°), inclina (°) y acerca (factor) alrededor del punto que se mira (o de `to`), sin soltarlo. */
+export function orbit(
+  v: CameraView,
+  dHeading: number,
+  dPitch: number,
+  zoom = 1,
+  ground = 0,
+  to?: LL,
+): CameraView {
+  const t = lookTarget(v, ground);
+  return lookAt(
+    to ?? t,
+    Math.max(t.range * zoom, 300),
+    t.heading + dHeading,
+    dPitch ? clamp(t.tilt + dPitch, 0, 80) : t.tilt, // 80°: los controles recortan a 81° en el siguiente gesto
+    ground,
+  );
 }
 
 /** Hash de cámara `#lat,lon,alt,heading,pitch` (ARQ-02, CAM-030). */

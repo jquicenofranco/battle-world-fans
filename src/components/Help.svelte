@@ -57,6 +57,7 @@ onMount(() => {
     <dt>Arrastrar</dt><dd>mover el planeta</dd>
     <dt>Rueda</dt><dd>acercar y alejar</dd>
     <dt>Botón derecho + arrastrar (o Mayús + arrastrar)</dt><dd>girar e inclinar la vista</dd>
+    <dt>Botones de la derecha</dt><dd>girar, ver en 3D, norte y dar una vuelta</dd>
     <dt>Doble clic</dt><dd>acercarse a ese punto</dd>
     <dt>Clic en un dominio o en su nombre</dt><dd>abrir su ficha</dd>
   </dl>
@@ -65,7 +66,9 @@ onMount(() => {
   <dl>
     <dt>Un dedo</dt><dd>mover el planeta</dd>
     <dt>Pellizcar</dt><dd>acercar y alejar</dd>
-    <dt>Dos dedos juntos</dt><dd>girar e inclinar la vista</dd>
+    <dt>Dos dedos juntos, hacia un lado</dt><dd>girar alrededor de lo que miras</dd>
+    <dt>Dos dedos juntos, hacia arriba o abajo</dt><dd>inclinar: ver de frente o desde arriba</dd>
+    <dt>Botones de la derecha</dt><dd>girar, 3D, acercar, norte y dar una vuelta, sin gestos</dd>
     <dt>Tocar un nombre</dt><dd>abrir su ficha</dd>
   </dl>
 
@@ -73,7 +76,8 @@ onMount(() => {
   <dl>
     <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></dt><dd>moverse</dd>
     <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>acercar y alejar</dd>
-    <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>girar</dd>
+    <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>girar alrededor de lo que miras</dd>
+    <dt><kbd>Mayús</kbd> + <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>inclinar la vista</dd>
     <dt><kbd>R</kbd></dt><dd>volver a mirar al norte</dd>
     <dt><kbd>?</kbd></dt><dd>abrir esta ayuda</dd>
     <dt><kbd>Esc</kbd></dt><dd>cerrar ventanas y saltar la intro</dd>

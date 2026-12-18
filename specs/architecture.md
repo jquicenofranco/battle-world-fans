@@ -106,6 +106,8 @@ Stores (`src/stores/`), dirección del flujo:
 
 Avistamientos (capa `avistamientos` de `$layers`): el cuándo y el quién viven en `src/lib/sightings.ts` (reloj puro); el motor solo coloca la silueta y el haz (`Globe.cityInView/sightSpawn/sightEnd/sightView`, `src/engine/layers/sightings.ts`). El minuto es parte del juego (WCAG 2.2.1, límite esencial): no hay pérdida ni castigo y se cierra o se apaga en «Capas».
 
+Navegación sin gestos (WCAG 2.5.1): `src/components/Pad.svelte` gira, inclina, acerca y da la vuelta con `Globe.orbitBy`, que mueve la cámara alrededor de lo que se mira (`orbit`/`lookAt`/`lookTarget` en `camera/math.ts`); las teclas Q/E, +/−, R y Mayús + ↑ ↓ usan lo mismo. `heading` es rumbo de brújula (0 norte, 90 este). `GlobeApp.fitView` mide el hueco que no tapan cabecera ni panel y `Globe.setFree` centra ahí la vista (`camera.setViewOffset`); las fichas de lugar con malla se encuadran con `Globe.flyToPlace` según el tamaño del hito.
+
 ## 4. Reglas de arquitectura
 
 - **ARQ-01 Globo persistente**: `AtlasLayout.astro` monta el canvas una vez con `transition:persist`; navegar entre páginas no reinicia el motor.

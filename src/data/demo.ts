@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Guion del demo interactivo (Demo.svelte). Las vistas son lugares reales de src/content/places.
-import { type CameraView, shortestDelta } from '../engine/camera/math';
+import { type CameraView, orbit, shortestDelta } from '../engine/camera/math';
 
 type Check = (now: CameraView, base: CameraView) => boolean;
 export interface DemoStep {
@@ -71,11 +71,11 @@ export const STEPS: DemoStep[] = [
     title: 'Baja hasta una ciudad',
     view: { lat: 4.1, lon: 0, alt: 12_000, heading: 0, pitch: 72 },
     cam: turned,
-    show: (v) => ({ ...v, heading: v.heading + 60 }),
+    show: (v) => orbit(v, 60, 0),
     mouse:
-      'Esto es Doomstadt desde 12 km: al acercarte, las ciudades se llenan de edificios en 3D. Mira alrededor: arrastra con el botón derecho (o Mayús + arrastrar) para girar e inclinar la vista; con el teclado, Q y E. La tecla R vuelve a poner el norte arriba.',
+      'Esto es Doomstadt desde 12 km: al acercarte, las ciudades se llenan de edificios en 3D. Mira alrededor con los botones de la derecha, o arrastra con el botón derecho (o Mayús + arrastrar) para girar e inclinar la vista; con el teclado, Q y E giran y Mayús + ↑ ↓ inclinan. La tecla R vuelve a poner el norte arriba.',
     touch:
-      'Esto es Doomstadt desde 12 km: al acercarte, las ciudades se llenan de edificios en 3D. Mira alrededor: apoya dos dedos y gíralos o deslízalos juntos para girar e inclinar la vista.',
+      'Esto es Doomstadt desde 12 km: al acercarte, las ciudades se llenan de edificios en 3D. Mira alrededor con los botones de la derecha: las flechas giran y «3D» cambia el ángulo. Con gestos: desliza dos dedos juntos hacia un lado para girar, o hacia arriba para inclinar.',
   },
   {
     id: 'ficha',

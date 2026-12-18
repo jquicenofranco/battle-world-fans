@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   autoPitch,
   formatHash,
+  lookAt,
+  lookTarget,
+  orbit,
   parseHash,
   planFlight,
   shortestDelta,
@@ -86,5 +89,46 @@ describe('utilidades', () => {
     const v = viewForBBox([-10, -5, 10, 5]);
     expect(v.lat).toBe(0);
     expect(v.alt).toBeGreaterThan(1e6);
+  });
+});
+
+describe('órbita alrededor de lo que se mira', () => {
+  const top = { lat: 15, lon: -8, alt: 40000, heading: 0, pitch: 0 };
+  const a = orbit(top, 0, 60);
+  it('inclinar desde cenital baja la cámara al sur sin soltar el objetivo', () => {
+    expect(a.lat).toBeLessThan(15);
+    expect(a.pitch).toBeCloseTo(59.69, 1);
+    const t = lookTarget(a);
+    expect(t.lat).toBeCloseTo(15, 6);
+    expect(t.lon).toBeCloseTo(-8, 6);
+    expect(t.range).toBeCloseTo(40000, 3);
+  });
+  it('girar 90° lleva la cámara al oeste mirando al este, con el mismo objetivo', () => {
+    const b = orbit(a, 90, 0);
+    expect(b.lon).toBeLessThan(-8);
+    expect(b.heading).toBeCloseTo(90, 0);
+    const t = lookTarget(b);
+    expect(t.lat).toBeCloseTo(15, 6);
+    expect(t.lon).toBeCloseTo(-8, 6);
+  });
+  it('24 pasos de 15° vuelven al punto de partida', () => {
+    let v = a;
+    for (let i = 0; i < 24; i++) v = orbit(v, 15, 0);
+    expect(v.lat).toBeCloseTo(a.lat, 5);
+    expect(v.lon).toBeCloseTo(a.lon, 5);
+  });
+  it('acercar ×0,5 deja la mitad de distancia al mismo objetivo', () => {
+    expect(lookTarget(orbit(a, 0, 0, 0.5)).range).toBeCloseTo(20000, 1);
+  });
+  it('lookAt con suelo elevado mira al punto elevado', () => {
+    const v = lookAt({ lat: 15, lon: -8 }, 26000, 0, 68, 5000);
+    const t = lookTarget(v, 5000);
+    expect(t.lat).toBeCloseTo(15, 6);
+    expect(t.range).toBeCloseTo(26000, 2);
+    expect(t.tilt).toBeCloseTo(68, 4);
+  });
+  it('un salto corto ya no cabecea', () => {
+    const f = { lat: 4.1, lon: 0, alt: 12000, heading: 0, pitch: 72 };
+    expect(planFlight(f, { ...f, heading: 15 }).view(0.5).pitch).toBeCloseTo(72, 6);
   });
 });

@@ -32,6 +32,9 @@ const firstSentence = entry.body?.split(/(?<=\.)\s/)[0]?.slice(0, 155) ?? d.name
       <span class="swatch" aria-hidden="true"></span>Dominio {d.number} · {REGION_NAMES[d.region]}
     </p>
     <h1>{d.name}</h1>
+    {places.filter((p) => p.data.model).map((p) => (
+      <p><a href={href(`/lugares/${p.id}`)}>Ver de cerca en 3D: {p.data.name}</a></p>
+    ))}
     {!d.verified && <p class="badge">Datos pendientes de verificar contra el cómic</p>}
 
     <dl class="facts">

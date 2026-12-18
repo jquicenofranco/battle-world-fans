@@ -36,7 +36,18 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { LayerId, Quality } from '../stores';
-import { type CameraView, clamp, MAX_ALT, MIN_ALT, planFlight, R } from './camera/math';
+import {
+  type CameraView,
+  clamp,
+  lookAt,
+  lookTarget,
+  MAX_ALT,
+  MIN_ALT,
+  orbit,
+  planFlight,
+  R,
+  shortestDelta,
+} from './camera/math';
 import { Atmosphere } from './layers/atmosphere';
 import { Borders, type DomainFeature, findDomain } from './layers/borders';
 import { Cities } from './layers/cities';
@@ -165,8 +176,16 @@ export class Globe {
   private lastCam = new Matrix4();
   private stillSince = 0;
   private lastRender = 0;
+  private ray = new Raycaster();
+  /** Hueco del lienzo (px CSS) que no tapan cabecera ni panel: ahí se centra la vista. */
+  private free: { x: number; y: number; w: number; h: number } | null = null;
+  /** Eje de giro mientras se encadenan pasos del mando. */
+  private pivot: { ground: number; lat?: number; lon?: number } | null = null;
+  /** Hito que la cámara sigue encuadrando (se asienta al refinarse el relieve) hasta que el usuario toca algo. */
+  private focus: { lat: number; lon: number } | null = null;
   private touch = () => {
     this.idleSince = performance.now();
+    this.pivot = this.focus = null;
   };
 
   private constructor(
@@ -236,6 +255,10 @@ export class Globe {
     });
     for (const ev of ['pointerdown', 'wheel', 'keydown'] as const)
       canvas.addEventListener(ev, this.touch);
+    // El pellizco de la librería es lento en pantalla (abrir de 80 a 240 px daba ×1,4).
+    canvas.addEventListener('pointerdown', (e) => {
+      this.controls.zoomSpeed = e.pointerType === 'touch' ? 2.5 : 1;
+    });
 
     this.daySpeed = opts.reducedMotion ? 0 : 1;
     this.placeSun();
@@ -263,13 +286,7 @@ export class Globe {
     this.effects = new Effects(this.scene, opts.domains, this.sun);
     await pause();
     this.landmarks = new Landmarks(this.scene, opts.domains, this.tiles.group, this.renderer);
-    // sampleCartographicElevation existe en 0.5.5 pero no en sus tipos públicos
-    const terrain = this.terrain as unknown as {
-      sampleCartographicElevation(lat: number, lon: number): number | null;
-    };
-    this.cities = new Cities(this.scene, (lat, lon) =>
-      terrain.sampleCartographicElevation(lat, lon),
-    );
+    this.cities = new Cities(this.scene, (lat, lon) => this.elevation(lat, lon));
     this.sightings = new Sightings(
       this.scene,
       this.cities,
@@ -366,7 +383,7 @@ export class Globe {
       v.lat * DEG,
       v.lon * DEG,
       clamp(v.alt, MIN_ALT, MAX_ALT),
-      -v.heading * DEG,
+      v.heading * DEG, // acimut de brújula, como el rumbo
       (v.pitch - 90) * DEG,
       0,
       this.tmpM,
@@ -386,7 +403,7 @@ export class Globe {
       lat: c.lat / DEG,
       lon: c.lon / DEG,
       alt: c.height,
-      heading: (((-c.azimuth / DEG) % 360) + 360) % 360 || 0,
+      heading: (((c.azimuth / DEG) % 360) + 360) % 360 || 0,
       pitch: clamp(c.elevation / DEG + 90, 0, 85),
     };
   }
@@ -443,13 +460,131 @@ export class Globe {
 
   jumpTo(view: CameraView) {
     this.flight?.cancel('interrupted');
+    this.pivot = this.focus = null;
     this.stopControls();
     this.setView(view);
     this.syncControlsFrame();
   }
 
+  /** El panel y la cabecera tapan parte del lienzo: la vista se centra en lo que queda libre. */
+  setFree(x: number, y: number, w: number, h: number) {
+    this.free = { x, y, w, h };
+    this.resize();
+  }
+
+  /** Altura del relieve (lat y lon en radianes); null si esa tesela aún no ha cargado. */
+  private elevation(lat: number, lon: number) {
+    // sampleCartographicElevation existe en 0.5.5 pero no en sus tipos públicos
+    const t = this.terrain as unknown as {
+      sampleCartographicElevation(lat: number, lon: number): number | null;
+    };
+    return t.sampleCartographicElevation(lat, lon);
+  }
+
+  /** Centro del hito con malla de (lat, lon): ancho y altura sobre la esfera; null si ahí no hay. */
+  private centerOf(lat: number, lon: number) {
+    const m = this.landmarks.at(lat, lon);
+    // mientras el hito no se ha asentado (ground 0), vale la altura del relieve ya descargado
+    const ground = m && (m.ground || (this.elevation(lat * DEG, lon * DEG) ?? 0));
+    return m && { width: m.width, ground: (ground as number) + m.lift };
+  }
+
+  /** Vista de frente del hito de (lat, lon) llenando el hueco libre; null si ahí no hay hito con malla. */
+  private frameOf(lat: number, lon: number): CameraView | null {
+    const m = this.centerOf(lat, lon);
+    if (!m) return null;
+    const c = this.opts.canvas;
+    const f = this.free ?? { w: c.clientWidth, h: c.clientHeight };
+    const px = c.clientHeight / 2 / Math.tan((this.camera.fov * DEG) / 2); // píxeles por radián
+    return lookAt({ lat, lon }, (1.9 * m.width * px) / Math.min(f.w, f.h), 0, 68, m.ground);
+  }
+
+  /** Vuela a ver de frente el hito de (lat, lon); false si ahí no hay hito con malla. */
+  flyToPlace(lat: number, lon: number) {
+    const v = this.frameOf(lat, lon);
+    if (!v) return false;
+    void this.flyTo(v).then((r) => {
+      if (r === 'done') this.focus = { lat, lon };
+    });
+    return true;
+  }
+
+  /** Eje para girar: el hito que se mira o, si no hay, el relieve bajo el centro de la vista. */
+  private findPivot() {
+    this.ray.set(this.camera.position, this.camera.getWorldDirection(new Vector3()));
+    (this.ray as unknown as { firstHitOnly: boolean }).firstHitOnly = true;
+    const lm = this.landmarks.pivot(this.ray.ray);
+    if (lm) {
+      const c = this.tiles.ellipsoid.getPositionToCartographic(lm, {}) as {
+        lat: number;
+        lon: number;
+        height: number;
+      };
+      return { lat: c.lat / DEG, lon: c.lon / DEG, ground: c.height };
+    }
+    const hit = this.ray.intersectObject(this.tiles.group, true)[0];
+    return { ground: hit ? hit.point.length() - R : 0 };
+  }
+
+  /** Mando y teclas: gira (°), inclina (°) y acerca (factor) alrededor de lo que se mira, en `ms`. */
+  orbitBy(dh: number, dp: number, zoom = 1, ms = 250): Promise<'done' | 'interrupted'> {
+    // recién llegado a un hito, el eje es ese hito (aunque aún no se haya asentado sobre el relieve)
+    const f = this.focus;
+    const p =
+      this.pivot ??
+      (f && { ...f, ground: this.centerOf(f.lat, f.lon)?.ground ?? 0 }) ??
+      this.findPivot();
+    this.flight?.cancel('interrupted');
+    this.stopControls();
+    this.idleSince = performance.now();
+    this.focus = null;
+    this.pivot = p;
+    const from = this.getView();
+    const t0 = lookTarget(from, p.ground);
+    // si el eje es un hito que no está en el centro, se va centrando durante el paso
+    const view = (t: number) =>
+      orbit(
+        from,
+        dh * t,
+        dp * t,
+        zoom ** t,
+        p.ground,
+        p.lat === undefined
+          ? undefined
+          : {
+              lat: t0.lat + (p.lat - t0.lat) * t,
+              lon: t0.lon + ((p.lon as number) - t0.lon) * t,
+            },
+      );
+    return new Promise((resolve) => {
+      if (this.opts.reducedMotion) {
+        // sin animación: salto, y la pausa marca el ritmo al mantener pulsado
+        this.setView(view(1));
+        this.syncControlsFrame();
+        return void setTimeout(() => resolve('done'), ms);
+      }
+      const start = performance.now();
+      let raf = 0;
+      const finish = (r: 'done' | 'interrupted') => {
+        cancelAnimationFrame(raf);
+        this.flight = null;
+        if (r === 'done') this.syncControlsFrame();
+        resolve(r);
+      };
+      const step = () => {
+        const t = Math.min((performance.now() - start) / ms, 1); // lineal: los pasos encadenan sin tirones
+        this.setView(view(t));
+        if (t >= 1) return finish('done');
+        raf = requestAnimationFrame(step);
+      };
+      this.flight = { cancel: finish };
+      raf = requestAnimationFrame(step);
+    });
+  }
+
   flyTo(to: CameraView, o: { duration?: number } = {}): Promise<'done' | 'interrupted'> {
     this.flight?.cancel('interrupted');
+    this.pivot = this.focus = null;
     if (this.opts.reducedMotion) {
       // CAM-027: fundido de 400 ms en lugar de vuelo
       const c = this.opts.canvas;
@@ -604,6 +739,19 @@ export class Globe {
     canvas.addEventListener('pointerdown', (e) => {
       down = { x: e.clientX, y: e.clientY, t: performance.now() };
     });
+    // Un gesto que empieza sobre un rótulo es del globo; si no, el navegador lo cancela y amplía la página.
+    const lr = this.opts.labelsRoot;
+    lr.addEventListener('pointerdown', (e) =>
+      canvas.dispatchEvent(new PointerEvent('pointerdown', e)),
+    );
+    // tras arrastrar, el rótulo sigue bajo el dedo: ese clic no abre la ficha
+    lr.addEventListener(
+      'click',
+      (e) => {
+        if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) e.stopPropagation();
+      },
+      true,
+    );
     canvas.addEventListener('pointerup', (e) => {
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       if (moved > 5 || performance.now() - down.t > 400 || e.button !== 0) return;
@@ -641,9 +789,25 @@ export class Globe {
     addEventListener('keydown', this.keyHandler);
   }
 
-  /** CAM-006: flechas, +/−, Q/E, R. */
+  /** CAM-006: flechas, +/−, Q/E, R; Mayús + ↑ ↓ inclina. Girar, inclinar y acercar no sueltan lo que se mira. */
   private onKey(e: KeyboardEvent) {
     const v = this.getView();
+    const k = (e.shiftKey && e.key.startsWith('Arrow') ? 'shift+' : '') + e.key.toLowerCase();
+    const orb: Record<string, [number, number, number]> = {
+      q: [-15, 0, 1],
+      e: [15, 0, 1],
+      '+': [0, 0, 1 / 1.6],
+      '=': [0, 0, 1 / 1.6],
+      '-': [0, 0, 1.6],
+      'shift+arrowup': [0, 10, 1],
+      'shift+arrowdown': [0, -10, 1],
+      r: [shortestDelta(v.heading, 0), 0, 1],
+    };
+    const o = orb[k];
+    if (o) {
+      e.preventDefault();
+      return void this.orbitBy(o[0], o[1], o[2], k === 'r' ? 600 : 300);
+    }
     const step = (v.alt / R) * 12;
     const h = v.heading * DEG;
     const move = (dn: number, de: number) => ({
@@ -656,17 +820,11 @@ export class Globe {
       ArrowDown: () => move(-step, 0),
       ArrowLeft: () => move(0, -step),
       ArrowRight: () => move(0, step),
-      '+': () => ({ ...v, alt: v.alt / 1.6 }),
-      '=': () => ({ ...v, alt: v.alt / 1.6 }),
-      '-': () => ({ ...v, alt: v.alt * 1.6 }),
-      q: () => ({ ...v, heading: v.heading - 15 }),
-      e: () => ({ ...v, heading: v.heading + 15 }),
-      r: () => ({ ...v, heading: 0 }),
     };
-    const f = map[e.key] ?? map[e.key.toLowerCase()];
+    const f = map[e.key];
     if (!f) return;
     e.preventDefault();
-    this.flyTo(f(), { duration: e.key.toLowerCase() === 'r' ? 600 : 350 });
+    this.flyTo(f(), { duration: 350 });
   }
 
   // ——— bucle ———
@@ -680,6 +838,8 @@ export class Globe {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    const f = this.free;
+    if (f) this.camera.setViewOffset(w, h, w / 2 - (f.x + f.w / 2), h / 2 - (f.y + f.h / 2), w, h);
     this.camera.updateProjectionMatrix();
     this.tiles.setResolutionFromRenderer(this.camera, this.renderer);
   }
@@ -715,6 +875,8 @@ export class Globe {
     const pxPerRad = this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * DEG) / 2));
     this.effects.update(t, v.alt, pxPerRad);
     this.landmarks.update(this.camera.position);
+    const fv = this.focus && !this.flight ? this.frameOf(this.focus.lat, this.focus.lon) : null;
+    if (fv) this.setView(fv);
     loadSuelos(this.camera.position);
     this.cities.update(this.camera, this.terrainVersion);
     this.sightings.update(this.camera, dt, this.opts.canvas);
